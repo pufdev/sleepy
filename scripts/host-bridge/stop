@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+# shellcheck source=scripts/host-bridge/lib/common.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
+
+emit_stop_result() {
+  local ok="$1"
+  local status="$2"
+  local pid_value="$3"
+  local error_code="${4:-}"
+  local error_message="${5:-}"
+
+  printf '{'
+  printf '"ok":%s,' "${ok}"
+  printf '"status":%s,' "$(bridge_json_string "${status}")"
+  printf '"session_dir":%s' "$(bridge_json_string "$(bridge_repo_relative_path "$(bridge_session_dir)")")"
+  if [[ -n "${pid_value}" ]]; then
+    printf ',"pid":%s' "$(bridge_json_string "${pid_value}")"
+  fi
+  if [[ -n "${error_code}" ]]; then
+    printf ',"error":{"code":%s,"message":%s}' \
+      "$(bridge_json_string "${error_code}")" \
+      "$(bridge_json_string "${error_message}")"
+  fi
+  printf '}\n'
+}
+
+main() {
+  local pid_value
+
+  if ! bridge_host_reconcile_stop_session; then
+    emit_stop_result false "cleanup_failed" "${BRIDGE_HOST_RECONCILE_PID}" "cleanup_failed" "${BRIDGE_HOST_RECONCILE_MESSAGE}"
+    exit 69
+  fi
+
+  if [[ "${BRIDGE_HOST_RECONCILE_STATUS}" == "no_session" ]]; then
+    emit_stop_result true "no_session" ""
+    return
+  fi
+
+  pid_value="${BRIDGE_HOST_RECONCILE_PID}"
+  emit_stop_result true "stopped" "${pid_value}"
+}
+
+main "$@"

@@ -1,0 +1,20 @@
+name: Set up the pinned Xcode tools
+description: Select Xcode 16.4 and install the XcodeGen release used by Sleepy.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        developer_dir=/Applications/Xcode_16.4.app/Contents/Developer
+        test -d "$developer_dir"
+        echo "DEVELOPER_DIR=$developer_dir" >> "$GITHUB_ENV"
+        DEVELOPER_DIR="$developer_dir" xcodebuild -version
+
+        version=2.46.0
+        archive="$RUNNER_TEMP/xcodegen.zip"
+        curl --fail --silent --show-error --location --retry 3 \
+          "https://github.com/yonaskolb/XcodeGen/releases/download/$version/xcodegen.zip" \
+          --output "$archive"
+        echo "4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806  $archive" | shasum -a 256 -c
+        unzip -q "$archive" -d "$RUNNER_TEMP"
+        echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"

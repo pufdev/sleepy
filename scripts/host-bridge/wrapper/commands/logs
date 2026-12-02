@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+# shellcheck source=scripts/host-bridge/lib/common.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../lib" && pwd)/common.sh"
+
+main() {
+  local tail_lines logs_dir found_logs log_file basename current_log_path
+
+  tail_lines=200
+  if [[ "$#" -eq 0 ]]; then
+    :
+  elif [[ "$#" -eq 2 && "$1" == "--tail" ]] && bridge_is_positive_integer "$2"; then
+    tail_lines="$2"
+  else
+    printf 'Invalid logs arguments.\n' >&2
+    exit 64
+  fi
+
+  logs_dir="$(bridge_logs_dir)"
+  current_log_path="${SLEEPY_BRIDGE_CURRENT_LOG_PATH:-}"
+  mkdir -p "${logs_dir}"
+  found_logs=0
+
+  while IFS= read -r log_file; do
+    if [[ -n "${current_log_path}" && "${log_file}" == "${current_log_path}" ]]; then
+      continue
+    fi
+
+    basename="$(basename "${log_file}")"
+    if bridge_is_managed_log_filename "${basename}"; then
+      found_logs=1
+      printf '==> %s <==\n' "$(bridge_repo_relative_path "${log_file}")"
+      tail -n "${tail_lines}" "${log_file}"
+    fi
+  done < <(find "${logs_dir}" -maxdepth 1 -type f -links 1 | sort)
+
+  if [[ "${found_logs}" -eq 0 ]]; then
+    printf 'No bridge-managed logs found.\n'
+  fi
+}
+
+main "$@"

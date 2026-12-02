@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+# shellcheck source=scripts/host-bridge/lib/common.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../lib" && pwd)/common.sh"
+
+main() {
+  local xcodegen_bin xcodebuild_bin
+
+  xcodegen_bin="$(bridge_tool_path SLEEPY_BRIDGE_XCODEGEN_BIN xcodegen)"
+  xcodebuild_bin="$(bridge_tool_path SLEEPY_BRIDGE_XCODEBUILD_BIN xcodebuild)"
+
+  "${xcodegen_bin}" generate
+  "${xcodebuild_bin}" -list -project Sleepy.xcodeproj
+}
+
+main "$@"

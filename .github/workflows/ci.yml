@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  arm64:
+    name: macOS 15 (arm64)
+    uses: ./.github/workflows/native-checks.yml
+    with:
+      runner: macos-15
+      architecture: arm64
+
+  intel:
+    name: macOS 15 (x86_64)
+    uses: ./.github/workflows/native-checks.yml
+    with:
+      runner: macos-15-intel
+      architecture: x86_64
+
+  required:
+    name: Required checks
+    if: always()
+    needs: [arm64, intel]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require both native jobs to pass
+        env:
+          ARM64_RESULT: ${{ needs.arm64.result }}
+          INTEL_RESULT: ${{ needs.intel.result }}
+        run: test "$ARM64_RESULT" = success && test "$INTEL_RESULT" = success

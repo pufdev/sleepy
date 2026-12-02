@@ -1,0 +1,514 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0A68129E1D90BB1B6A762E14 /* AppLifecycleControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 304C846DC8D4D0CAB28F71D4 /* AppLifecycleControllerTests.swift */; };
+		228C7C59C987031779888683 /* TimerController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE233D2512684EA2FDD3C703 /* TimerController.swift */; };
+		26D742BD9A89CAAF3A8BBB43 /* MenuShellContentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0373C9684DCCA3ACE6BC9F6 /* MenuShellContentTests.swift */; };
+		427BD9F4A74D5892F502F6D5 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3CDCF21B0881D690AD031DAB /* Assets.xcassets */; };
+		4D2D918D42849D54EEA3F1EC /* CustomTimerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C09CC5C35BC1EDFF3632048 /* CustomTimerView.swift */; };
+		538C046570D240BBB1853B4C /* StatusItemManaging.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8EEFD97CFBFB48178F02912 /* StatusItemManaging.swift */; };
+		54C1FC0CB0698DB965BF19FC /* MenuShellView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A00EE39D2833B942A07CB5B /* MenuShellView.swift */; };
+		6278757745BA97D60633CAB1 /* MenuShellContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A30758B487C5DC6052FBF0DE /* MenuShellContent.swift */; };
+		6D018CF99431D782C6EBF99D /* SystemShutdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC4F4DC473E2ADF06A09C6F0 /* SystemShutdown.swift */; };
+		7CE8F874D82E83B18AAF0964 /* MenuShellMenuFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19B9EEF8F7196E8E545A5BD /* MenuShellMenuFactory.swift */; };
+		A9B655D15DC00E4E45370F9A /* AppLifecycleController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4EBA355358FF2C0404C48BE /* AppLifecycleController.swift */; };
+		B326D3248A63F8E78C032A13 /* SleepyApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFFF2280AC222C6BEBEC00CE /* SleepyApp.swift */; };
+		C2D274BFF084C948CE04C300 /* CustomTimerPopover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 417DAD8E525AED6A2099B1BC /* CustomTimerPopover.swift */; };
+		C5385E4540091F8E3499FCE1 /* TimerControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA6A04038C0C438D6AEE6847 /* TimerControllerTests.swift */; };
+		DE946397BF952A7A43A33564 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F847978BF00DC0E41797F88 /* AppDelegate.swift */; };
+		ED0171B89504DBF7A9EA12D5 /* BootstrapSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 834418C5B9CC1CE2A3C66F1F /* BootstrapSmokeTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		86469EB91E248246060EE77C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 91C202EC74046D089FFA0F14 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5292F54B11655E3F1B8096ED;
+			remoteInfo = Sleepy;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		0C09CC5C35BC1EDFF3632048 /* CustomTimerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomTimerView.swift; sourceTree = "<group>"; };
+		2A00EE39D2833B942A07CB5B /* MenuShellView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuShellView.swift; sourceTree = "<group>"; };
+		304C846DC8D4D0CAB28F71D4 /* AppLifecycleControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLifecycleControllerTests.swift; sourceTree = "<group>"; };
+		3CDCF21B0881D690AD031DAB /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		3CE7034F859FC0E80A0569C9 /* SleepyTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SleepyTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		417DAD8E525AED6A2099B1BC /* CustomTimerPopover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomTimerPopover.swift; sourceTree = "<group>"; };
+		4F847978BF00DC0E41797F88 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		834418C5B9CC1CE2A3C66F1F /* BootstrapSmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BootstrapSmokeTests.swift; sourceTree = "<group>"; };
+		A30758B487C5DC6052FBF0DE /* MenuShellContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuShellContent.swift; sourceTree = "<group>"; };
+		A4EBA355358FF2C0404C48BE /* AppLifecycleController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLifecycleController.swift; sourceTree = "<group>"; };
+		AA6A04038C0C438D6AEE6847 /* TimerControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerControllerTests.swift; sourceTree = "<group>"; };
+		B0373C9684DCCA3ACE6BC9F6 /* MenuShellContentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuShellContentTests.swift; sourceTree = "<group>"; };
+		B19B9EEF8F7196E8E545A5BD /* MenuShellMenuFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuShellMenuFactory.swift; sourceTree = "<group>"; };
+		B8EEFD97CFBFB48178F02912 /* StatusItemManaging.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusItemManaging.swift; sourceTree = "<group>"; };
+		C4AD798EE56D6A6A6BD66287 /* Sleepy.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Sleepy.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		CC4F4DC473E2ADF06A09C6F0 /* SystemShutdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemShutdown.swift; sourceTree = "<group>"; };
+		CE233D2512684EA2FDD3C703 /* TimerController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerController.swift; sourceTree = "<group>"; };
+		EFFF2280AC222C6BEBEC00CE /* SleepyApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepyApp.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		20F41DB12F67C07B6EBECD1C /* Timer */ = {
+			isa = PBXGroup;
+			children = (
+				CC4F4DC473E2ADF06A09C6F0 /* SystemShutdown.swift */,
+				CE233D2512684EA2FDD3C703 /* TimerController.swift */,
+			);
+			path = Timer;
+			sourceTree = "<group>";
+		};
+		268D93461DC765E0868FC9B8 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				4F847978BF00DC0E41797F88 /* AppDelegate.swift */,
+				EFFF2280AC222C6BEBEC00CE /* SleepyApp.swift */,
+				4E04628BF3C11EBC98E22B8F /* Lifecycle */,
+				20F41DB12F67C07B6EBECD1C /* Timer */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		36402A5055750C390995F1BC /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				C4AD798EE56D6A6A6BD66287 /* Sleepy.app */,
+				3CE7034F859FC0E80A0569C9 /* SleepyTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		4E04628BF3C11EBC98E22B8F /* Lifecycle */ = {
+			isa = PBXGroup;
+			children = (
+				A4EBA355358FF2C0404C48BE /* AppLifecycleController.swift */,
+				417DAD8E525AED6A2099B1BC /* CustomTimerPopover.swift */,
+				B19B9EEF8F7196E8E545A5BD /* MenuShellMenuFactory.swift */,
+				B8EEFD97CFBFB48178F02912 /* StatusItemManaging.swift */,
+			);
+			path = Lifecycle;
+			sourceTree = "<group>";
+		};
+		4FCF7C24D0CB0DB59060082A /* Support */ = {
+			isa = PBXGroup;
+			children = (
+				3CDCF21B0881D690AD031DAB /* Assets.xcassets */,
+			);
+			path = Support;
+			sourceTree = "<group>";
+		};
+		738D49DFFDA4A0E6B15C13D5 = {
+			isa = PBXGroup;
+			children = (
+				C2BDE01138A338D45CA57003 /* Sleepy */,
+				8AAD3F1069D6DE68878E0732 /* SleepyTests */,
+				36402A5055750C390995F1BC /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		8AAD3F1069D6DE68878E0732 /* SleepyTests */ = {
+			isa = PBXGroup;
+			children = (
+				304C846DC8D4D0CAB28F71D4 /* AppLifecycleControllerTests.swift */,
+				834418C5B9CC1CE2A3C66F1F /* BootstrapSmokeTests.swift */,
+				B0373C9684DCCA3ACE6BC9F6 /* MenuShellContentTests.swift */,
+				AA6A04038C0C438D6AEE6847 /* TimerControllerTests.swift */,
+			);
+			path = SleepyTests;
+			sourceTree = "<group>";
+		};
+		AA4B6414A2A9173FB37B7286 /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				BB2EA02C3ED0C87A14CAE959 /* MenuShell */,
+			);
+			path = UI;
+			sourceTree = "<group>";
+		};
+		BB2EA02C3ED0C87A14CAE959 /* MenuShell */ = {
+			isa = PBXGroup;
+			children = (
+				0C09CC5C35BC1EDFF3632048 /* CustomTimerView.swift */,
+				A30758B487C5DC6052FBF0DE /* MenuShellContent.swift */,
+				2A00EE39D2833B942A07CB5B /* MenuShellView.swift */,
+			);
+			path = MenuShell;
+			sourceTree = "<group>";
+		};
+		C2BDE01138A338D45CA57003 /* Sleepy */ = {
+			isa = PBXGroup;
+			children = (
+				268D93461DC765E0868FC9B8 /* App */,
+				4FCF7C24D0CB0DB59060082A /* Support */,
+				AA4B6414A2A9173FB37B7286 /* UI */,
+			);
+			path = Sleepy;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		4E81C3F3A4B5518E77D9A340 /* SleepyTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 89061485F673DD77013BF26B /* Build configuration list for PBXNativeTarget "SleepyTests" */;
+			buildPhases = (
+				F990CBC90FED850EFFDA5C2D /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E94E00D718A49F085F436234 /* PBXTargetDependency */,
+			);
+			name = SleepyTests;
+			packageProductDependencies = (
+			);
+			productName = SleepyTests;
+			productReference = 3CE7034F859FC0E80A0569C9 /* SleepyTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		5292F54B11655E3F1B8096ED /* Sleepy */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9A440B4B129E8238A8A4A9B8 /* Build configuration list for PBXNativeTarget "Sleepy" */;
+			buildPhases = (
+				6334EAA8FC1B1CDD1463A082 /* Sources */,
+				946E89EE7634C10E5C59211E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Sleepy;
+			packageProductDependencies = (
+			);
+			productName = Sleepy;
+			productReference = C4AD798EE56D6A6A6BD66287 /* Sleepy.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		91C202EC74046D089FFA0F14 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					4E81C3F3A4B5518E77D9A340 = {
+						ProvisioningStyle = Automatic;
+					};
+					5292F54B11655E3F1B8096ED = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = A9CD7C1A24E3D3AA9A18F53C /* Build configuration list for PBXProject "Sleepy" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 738D49DFFDA4A0E6B15C13D5;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 36402A5055750C390995F1BC /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				5292F54B11655E3F1B8096ED /* Sleepy */,
+				4E81C3F3A4B5518E77D9A340 /* SleepyTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		946E89EE7634C10E5C59211E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				427BD9F4A74D5892F502F6D5 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		6334EAA8FC1B1CDD1463A082 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DE946397BF952A7A43A33564 /* AppDelegate.swift in Sources */,
+				A9B655D15DC00E4E45370F9A /* AppLifecycleController.swift in Sources */,
+				C2D274BFF084C948CE04C300 /* CustomTimerPopover.swift in Sources */,
+				4D2D918D42849D54EEA3F1EC /* CustomTimerView.swift in Sources */,
+				6278757745BA97D60633CAB1 /* MenuShellContent.swift in Sources */,
+				7CE8F874D82E83B18AAF0964 /* MenuShellMenuFactory.swift in Sources */,
+				54C1FC0CB0698DB965BF19FC /* MenuShellView.swift in Sources */,
+				B326D3248A63F8E78C032A13 /* SleepyApp.swift in Sources */,
+				538C046570D240BBB1853B4C /* StatusItemManaging.swift in Sources */,
+				6D018CF99431D782C6EBF99D /* SystemShutdown.swift in Sources */,
+				228C7C59C987031779888683 /* TimerController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F990CBC90FED850EFFDA5C2D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0A68129E1D90BB1B6A762E14 /* AppLifecycleControllerTests.swift in Sources */,
+				ED0171B89504DBF7A9EA12D5 /* BootstrapSmokeTests.swift in Sources */,
+				26D742BD9A89CAAF3A8BBB43 /* MenuShellContentTests.swift in Sources */,
+				C5385E4540091F8E3499FCE1 /* TimerControllerTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		E94E00D718A49F085F436234 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5292F54B11655E3F1B8096ED /* Sleepy */;
+			targetProxy = 86469EB91E248246060EE77C /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		348FC1E4BFD950C0BA267061 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		58571C646A192AD0FBC96644 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.sleepy.SleepyTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Sleepy.app/Contents/MacOS/Sleepy";
+			};
+			name = Release;
+		};
+		9BAE93609DB5991397F25D38 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.sleepy.SleepyTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Sleepy.app/Contents/MacOS/Sleepy";
+			};
+			name = Debug;
+		};
+		E869182FA6C7B32082175D12 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		FA14003712A63B4804A5A692 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = Sleepy/Support/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.sleepy.Sleepy;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		FD010349CC7692DE2DCCF5BA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = Sleepy/Support/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.sleepy.Sleepy;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		89061485F673DD77013BF26B /* Build configuration list for PBXNativeTarget "SleepyTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9BAE93609DB5991397F25D38 /* Debug */,
+				58571C646A192AD0FBC96644 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		9A440B4B129E8238A8A4A9B8 /* Build configuration list for PBXNativeTarget "Sleepy" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FA14003712A63B4804A5A692 /* Debug */,
+				FD010349CC7692DE2DCCF5BA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A9CD7C1A24E3D3AA9A18F53C /* Build configuration list for PBXProject "Sleepy" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E869182FA6C7B32082175D12 /* Debug */,
+				348FC1E4BFD950C0BA267061 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 91C202EC74046D089FFA0F14 /* Project object */;
+}

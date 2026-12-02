@@ -1,0 +1,267 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+# shellcheck source=scripts/host-bridge/lib/common.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
+
+usage() {
+  cat <<'EOF'
+Usage: scripts/host-bridge/start [--listen-address <ipv4> | --interface <name>]
+
+Create a repo-local host bridge session under .build/host-bridge/session.
+
+Address selection:
+  --listen-address <ipv4>  Bind only to this explicit Docker-reachable IPv4 address.
+  --interface <name>       Resolve one IPv4 address from this interface and bind to it.
+  no option                Attempt Docker-only auto-discovery.
+                           On macOS Docker Desktop, fall back to host loopback plus host.docker.internal.
+
+Lifecycle:
+  start creates the session directory, keys, sshd config, logs, pid file, and metadata.
+  stop removes the full session directory when the session is finished.
+EOF
+}
+
+cleanup_failed_start() {
+  local metadata_path
+  local pid=""
+  metadata_path="$(bridge_session_metadata_path)"
+
+  if [[ -f "$(bridge_session_pid_path)" ]]; then
+    pid="$(<"$(bridge_session_pid_path)")"
+  fi
+
+  bridge_terminate_pid_if_live "${pid}" "${metadata_path}"
+  bridge_cleanup_session_dir
+}
+
+set_start_error() {
+  START_ERROR_EXIT_CODE="$1"
+  START_ERROR_CODE="$2"
+  START_ERROR_MESSAGE="$3"
+}
+
+wait_for_pid_file() {
+  local pid_file="$1"
+  local attempts=0
+
+  while [[ ! -f "${pid_file}" && "${attempts}" -lt 20 ]]; do
+    sleep 0.1
+    attempts="$((attempts + 1))"
+  done
+
+  [[ -f "${pid_file}" ]]
+}
+
+render_session_files() {
+  local listen_address="$1"
+  local connection_host="$2"
+  local port="$3"
+  local client_public_key host_public_key
+
+  client_public_key="$(<"$(bridge_client_key_path).pub")"
+  host_public_key="$(<"$(bridge_host_key_path).pub")"
+
+  bridge_render_template \
+    "$(bridge_template_path sshd_config.tpl)" \
+    "$(bridge_sshd_config_path)" \
+    PORT "${port}" \
+    LISTEN_ADDRESS "${listen_address}" \
+    HOST_KEY_PATH "$(bridge_host_key_path)" \
+    AUTHORIZED_KEYS_PATH "$(bridge_authorized_keys_path)" \
+    PID_FILE_PATH "$(bridge_session_pid_path)" \
+    FORCE_COMMAND "$(bridge_wrapper_path)"
+
+  bridge_render_template \
+    "$(bridge_template_path authorized_keys.tpl)" \
+    "$(bridge_authorized_keys_path)" \
+    FORCE_COMMAND "$(bridge_wrapper_path)" \
+    CLIENT_PUBLIC_KEY "${client_public_key}"
+
+  {
+    printf '[%s]:%s %s\n' "${listen_address}" "${port}" "${host_public_key}"
+    if [[ "${connection_host}" != "${listen_address}" ]]; then
+      printf '[%s]:%s %s\n' "${connection_host}" "${port}" "${host_public_key}"
+    fi
+  } > "$(bridge_known_hosts_path)"
+  chmod 600 \
+    "$(bridge_sshd_config_path)" \
+    "$(bridge_authorized_keys_path)" \
+    "$(bridge_known_hosts_path)"
+}
+
+generate_session_keys() {
+  local ssh_keygen_bin
+
+  ssh_keygen_bin="$(bridge_tool_path SLEEPY_BRIDGE_SSH_KEYGEN_BIN ssh-keygen)"
+
+  "${ssh_keygen_bin}" -q -t ed25519 -N "" -f "$(bridge_host_key_path)" -C "sleepy-host-bridge-host"
+  "${ssh_keygen_bin}" -q -t ed25519 -N "" -f "$(bridge_client_key_path)" -C "sleepy-host-bridge-client"
+  chmod 600 \
+    "$(bridge_host_key_path)" \
+    "$(bridge_client_key_path)" \
+    "$(bridge_host_key_path).pub" \
+    "$(bridge_client_key_path).pub"
+}
+
+resolve_listen_address() {
+  local explicit_address="$1"
+  local interface_name="$2"
+  local resolved=""
+
+  RESOLVED_LISTEN_ADDRESS=""
+  RESOLVED_CONNECTION_HOST=""
+
+  if [[ -n "${explicit_address}" && -n "${interface_name}" ]]; then
+    set_start_error 64 "invalid_arguments" "Use either --listen-address or --interface, not both."
+    return 1
+  fi
+
+  if [[ -n "${explicit_address}" ]]; then
+    if ! bridge_validate_ipv4 "${explicit_address}"; then
+      set_start_error 64 "invalid_listen_address" "The provided --listen-address must be a valid IPv4 address."
+      return 1
+    fi
+    RESOLVED_LISTEN_ADDRESS="${explicit_address}"
+    if [[ "$(bridge_os_name)" == "Darwin" && "${explicit_address}" == "127.0.0.1" ]]; then
+      RESOLVED_CONNECTION_HOST="host.docker.internal"
+    else
+      RESOLVED_CONNECTION_HOST="${explicit_address}"
+    fi
+    return
+  fi
+
+  if [[ -n "${interface_name}" ]]; then
+    resolved="$(bridge_resolve_ipv4_for_interface "${interface_name}" 2>/dev/null || true)"
+    if [[ -z "${resolved}" ]]; then
+      set_start_error 69 "interface_resolution_failed" "Could not resolve a valid IPv4 address from the requested interface."
+      return 1
+    fi
+    if ! bridge_validate_ipv4 "${resolved}"; then
+      set_start_error 69 "interface_resolution_failed" "Could not resolve a valid IPv4 address from the requested interface."
+      return 1
+    fi
+    RESOLVED_LISTEN_ADDRESS="${resolved}"
+    if [[ "$(bridge_os_name)" == "Darwin" && "${resolved}" == "127.0.0.1" ]]; then
+      RESOLVED_CONNECTION_HOST="host.docker.internal"
+    else
+      RESOLVED_CONNECTION_HOST="${resolved}"
+    fi
+    return
+  fi
+
+  resolved="$(bridge_auto_discover_listen_address || true)"
+  if [[ -z "${resolved}" ]]; then
+    set_start_error 69 "address_resolution_failed" "Docker-only address discovery failed. Retry with --listen-address <ipv4> or --interface <name>."
+    return 1
+  fi
+
+  RESOLVED_LISTEN_ADDRESS="${resolved}"
+  if [[ "$(bridge_os_name)" == "Darwin" && "${resolved}" == "127.0.0.1" ]]; then
+    RESOLVED_CONNECTION_HOST="host.docker.internal"
+  else
+    RESOLVED_CONNECTION_HOST="${resolved}"
+  fi
+}
+
+parse_args() {
+  LISTEN_ADDRESS=""
+  INTERFACE_NAME=""
+
+  while [[ "$#" -gt 0 ]]; do
+    case "$1" in
+      --help|-h)
+        usage
+        exit 0
+        ;;
+      --listen-address)
+        [[ "$#" -ge 2 ]] || {
+          bridge_emit_simple_error "start" 64 "invalid_arguments" "Missing value for --listen-address."
+          exit 64
+        }
+        LISTEN_ADDRESS="$2"
+        shift 2
+        ;;
+      --interface)
+        [[ "$#" -ge 2 ]] || {
+          bridge_emit_simple_error "start" 64 "invalid_arguments" "Missing value for --interface."
+          exit 64
+        }
+        INTERFACE_NAME="$2"
+        shift 2
+        ;;
+      *)
+        bridge_emit_simple_error "start" 64 "invalid_arguments" "Unknown start argument."
+        exit 64
+        ;;
+    esac
+  done
+}
+
+main() {
+  local listen_address connection_host metadata_path pid pid_started_at port sshd_bin started_at
+
+  parse_args "$@"
+  bridge_require_repo_root
+  umask 077
+  START_ERROR_EXIT_CODE=69
+  START_ERROR_CODE=""
+  START_ERROR_MESSAGE=""
+  metadata_path="$(bridge_session_metadata_path)"
+
+  if ! bridge_host_prepare_start_session; then
+    bridge_emit_simple_error "start" 69 "cleanup_failed" "${BRIDGE_HOST_RECONCILE_MESSAGE}"
+    exit 69
+  fi
+
+  if [[ "${BRIDGE_HOST_RECONCILE_STATUS}" == "active" ]]; then
+    cat "${metadata_path}"
+    return
+  fi
+
+  if ! resolve_listen_address "${LISTEN_ADDRESS}" "${INTERFACE_NAME}"; then
+    bridge_emit_simple_error "start" "${START_ERROR_EXIT_CODE}" "${START_ERROR_CODE}" "${START_ERROR_MESSAGE}"
+    exit "${START_ERROR_EXIT_CODE}"
+  fi
+  listen_address="${RESOLVED_LISTEN_ADDRESS}"
+  connection_host="${RESOLVED_CONNECTION_HOST}"
+  port="$(bridge_pick_port)" || {
+    bridge_emit_simple_error "start" 69 "invalid_port" "Unable to choose a high port for the bridge session."
+    exit 69
+  }
+  sshd_bin="$(bridge_sshd_bin)" || {
+    bridge_emit_simple_error "start" 69 "missing_sshd" "Could not find sshd. Install OpenSSH server or set SLEEPY_BRIDGE_SSHD_BIN."
+    exit 69
+  }
+
+  trap cleanup_failed_start ERR
+
+  bridge_prepare_session_dirs
+  generate_session_keys
+  render_session_files "${listen_address}" "${connection_host}" "${port}"
+
+  "${sshd_bin}" -t -f "$(bridge_sshd_config_path)"
+  "${sshd_bin}" -E "$(bridge_sshd_log_path)" -f "$(bridge_sshd_config_path)"
+
+  wait_for_pid_file "$(bridge_session_pid_path)" || {
+    cleanup_failed_start
+    bridge_emit_simple_error "start" 69 "launch_failed" "sshd did not create a pid file."
+    exit 69
+  }
+
+  pid="$(<"$(bridge_session_pid_path)")"
+  if ! bridge_is_live_pid "${pid}"; then
+    cleanup_failed_start
+    bridge_emit_simple_error "start" 69 "launch_failed" "sshd did not stay running after launch."
+    exit 69
+  fi
+
+  started_at="$(bridge_now_utc)"
+  pid_started_at="$(bridge_pid_started_at "${pid}" || true)"
+  bridge_write_session_metadata "$(bridge_session_metadata_path)" "${listen_address}" "${connection_host}" "${port}" "${started_at}" "${pid_started_at}"
+  trap - ERR
+  cat "$(bridge_session_metadata_path)"
+}
+
+main "$@"

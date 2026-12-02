@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+# shellcheck source=scripts/host-bridge/lib/common.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
+
+emit_no_session() {
+  printf '{'
+  printf '"ok":true,'
+  printf '"status":"no_session",'
+  printf '"session_dir":%s' "$(bridge_json_string "$(bridge_repo_relative_path "$(bridge_session_dir)")")"
+  printf '}\n'
+}
+
+emit_stale_session() {
+  local pid_value="$1"
+
+  printf '{'
+  printf '"ok":false,'
+  printf '"status":"stale_session",'
+  printf '"session_dir":%s,' "$(bridge_json_string "$(bridge_repo_relative_path "$(bridge_session_dir)")")"
+  printf '"pid_file":%s' "$(bridge_json_string "$(bridge_repo_relative_path "$(bridge_session_pid_path)")")"
+  if [[ -n "${pid_value}" ]]; then
+    printf ',"pid":%s' "$(bridge_json_string "${pid_value}")"
+  fi
+  printf ',"error":{"code":"stale_session","message":"Session metadata exists but the stored pid is not live."}'
+  printf '}\n'
+}
+
+emit_active_session() {
+  local metadata_path="$1"
+  local pid_value="$2"
+  local listen_address connection_host port started_at
+
+  listen_address="$(bridge_json_file_get "${metadata_path}" "listen_address")"
+  connection_host="$(bridge_json_file_get "${metadata_path}" "connection_host")"
+  if [[ -z "${connection_host}" ]]; then
+    connection_host="${listen_address}"
+  fi
+  port="$(bridge_json_file_get_number "${metadata_path}" "port")"
+  started_at="$(bridge_json_file_get "${metadata_path}" "started_at")"
+
+  printf '{'
+  printf '"ok":true,'
+  printf '"status":"active",'
+  printf '"listen_address":%s,' "$(bridge_json_string "${listen_address}")"
+  printf '"connection_host":%s,' "$(bridge_json_string "${connection_host}")"
+  printf '"port":%s,' "${port:-0}"
+  printf '"pid":%s,' "$(bridge_json_string "${pid_value}")"
+  printf '"pid_file":%s,' "$(bridge_json_string "$(bridge_repo_relative_path "$(bridge_session_pid_path)")")"
+  printf '"session_dir":%s,' "$(bridge_json_string "$(bridge_repo_relative_path "$(bridge_session_dir)")")"
+  printf '"started_at":%s' "$(bridge_json_string "${started_at}")"
+  printf '}\n'
+}
+
+main() {
+  local metadata_path pid_file pid_value
+
+  metadata_path="$(bridge_session_metadata_path)"
+  pid_file="$(bridge_session_pid_path)"
+
+  if [[ ! -f "${metadata_path}" ]]; then
+    emit_no_session
+    return
+  fi
+
+  pid_value=""
+  if [[ -f "${pid_file}" ]]; then
+    pid_value="$(<"${pid_file}")"
+  fi
+
+  if bridge_session_is_active "${metadata_path}" "${pid_value}"; then
+    emit_active_session "${metadata_path}" "${pid_value}"
+    return
+  fi
+
+  emit_stale_session "${pid_value}"
+}
+
+main "$@"

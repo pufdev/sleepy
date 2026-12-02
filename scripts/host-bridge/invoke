@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+# shellcheck source=scripts/host-bridge/lib/common.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
+
+build_remote_command() {
+  if [[ "$#" -lt 1 ]]; then
+    bridge_emit_simple_error "invoke" 64 "invalid_arguments" "Expected a bridge command."
+    exit 64
+  fi
+
+  case "$1" in
+    generate|build|test|run|package)
+      if [[ "$#" -ne 1 ]]; then
+        bridge_emit_simple_error "invoke" 64 "invalid_arguments" "This bridge command does not accept additional arguments."
+        exit 64
+      fi
+      printf 'sleepy-bridge %s\n' "$1"
+      ;;
+    logs)
+      if [[ "$#" -eq 1 ]]; then
+        printf 'sleepy-bridge logs\n'
+        return
+      fi
+      if [[ "$#" -eq 3 && "$2" == "--tail" ]] && bridge_is_positive_integer "$3"; then
+        printf 'sleepy-bridge logs --tail %s\n' "$3"
+        return
+      fi
+      bridge_emit_simple_error "invoke" 64 "invalid_arguments" "logs accepts only an optional --tail <positive-integer> argument."
+      exit 64
+      ;;
+    *)
+      bridge_emit_simple_error "invoke" 64 "invalid_command" "Unknown bridge command."
+      exit 64
+      ;;
+  esac
+}
+
+main() {
+  local metadata_path pid_value port connection_host client_key_path known_hosts_path remote_command ssh_bin user_name
+
+  metadata_path="$(bridge_session_metadata_path)"
+  if [[ ! -f "${metadata_path}" ]]; then
+    bridge_emit_simple_error "invoke" 69 "no_active_session" "No active host bridge session exists."
+    exit 69
+  fi
+
+  pid_value=""
+  if [[ -f "$(bridge_session_pid_path)" ]]; then
+    pid_value="$(<"$(bridge_session_pid_path)")"
+  fi
+  if ! bridge_session_is_active "${metadata_path}" "${pid_value}"; then
+    bridge_emit_simple_error "invoke" 69 "stale_session" "Session metadata exists but the stored pid is not live."
+    exit 69
+  fi
+
+  remote_command="$(build_remote_command "$@")"
+  if ! bridge_validate_session_transport_metadata "${metadata_path}"; then
+    bridge_emit_simple_error "invoke" 69 "invalid_session_metadata" "Session metadata or transport files are invalid."
+    exit 69
+  fi
+
+  connection_host="$(bridge_session_connection_host "${metadata_path}")"
+  port="$(bridge_session_transport_metadata_port "${metadata_path}")"
+  user_name="$(bridge_session_transport_metadata_user "${metadata_path}")"
+  client_key_path="$(bridge_client_key_path)"
+  known_hosts_path="$(bridge_known_hosts_path)"
+  ssh_bin="$(bridge_ssh_bin)"
+  bridge_populate_ssh_common_args "${client_key_path}" "${known_hosts_path}"
+
+  exec "${ssh_bin}" \
+    -p "${port}" \
+    "${BRIDGE_SSH_COMMON_ARGS[@]}" \
+    "${user_name}@${connection_host}" \
+    "${remote_command}"
+}
+
+main "$@"

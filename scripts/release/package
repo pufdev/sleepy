@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+if (( $# > 1 )); then
+  echo "Usage: $0 [output-directory]" >&2
+  exit 64
+fi
+if [[ "$(uname -s)" != Darwin ]]; then
+  echo "Packaging Sleepy requires macOS with Xcode and XcodeGen." >&2
+  exit 1
+fi
+
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+pending_changes="$(git status --porcelain --untracked-files=normal -- \
+  project.yml Sleepy SleepyTests LICENSE THIRD-PARTY-LICENSES.md scripts/release)"
+if [[ -n "$pending_changes" ]]; then
+  printf 'Package from a clean checkout of the candidate. Release inputs have changes:\n%s\n' "$pending_changes" >&2
+  exit 1
+fi
+commit="$(git rev-parse HEAD)"
+metadata="$(scripts/release/metadata)"
+IFS=$'\t' read -r version build bundle_id minimum_macos <<< "$metadata"
+output="${1:-.build/release/$version}"
+if [[ -e "$output" ]]; then
+  printf 'Output already exists: %s\n' "$output" >&2
+  exit 1
+fi
+parent="$(dirname "$output")"
+mkdir -p "$parent"
+parent="$(cd "$parent" && pwd)"
+
+work="$(mktemp -d "$parent/.sleepy-package.XXXXXX")"
+trap 'rm -rf "$work"' EXIT
+archive="$work/Sleepy.xcarchive"
+app="$work/Sleepy.app"
+plist_buddy=/usr/libexec/PlistBuddy
+zip="Sleepy-$version.zip"
+
+require_value() {
+  local field="$1" expected="$2" actual="$3"
+  if [[ "$actual" != "$expected" ]]; then
+    printf '%s: expected %s, got %s\n' "$field" "$expected" "$actual" >&2
+    return 1
+  fi
+}
+
+verify_app() {
+  local bundle="$1" plist executable architecture minimum
+  plist="$bundle/Contents/Info.plist"
+  executable="$bundle/Contents/MacOS/$("$plist_buddy" -c 'Print CFBundleExecutable' "$plist")"
+  test -x "$executable"
+  codesign --verify --deep --strict --all-architectures --verbose=2 "$bundle"
+  codesign --display --verbose=3 "$bundle" 2>&1 | grep -x 'Signature=adhoc'
+  require_value "bundle identifier" "$bundle_id" "$("$plist_buddy" -c 'Print CFBundleIdentifier' "$plist")"
+  require_value "app version" "$version" "$("$plist_buddy" -c 'Print CFBundleShortVersionString' "$plist")"
+  require_value "build number" "$build" "$("$plist_buddy" -c 'Print CFBundleVersion' "$plist")"
+  require_value "Info.plist minimum macOS" "$minimum_macos" "$("$plist_buddy" -c 'Print LSMinimumSystemVersion' "$plist")"
+  require_value "executable architectures" "arm64 x86_64" "$(lipo -archs "$executable" | tr ' ' '\n' | sort | paste -sd ' ' -)"
+  for architecture in arm64 x86_64; do
+    minimum="$(xcrun vtool -arch "$architecture" -show-build "$executable" | awk '$1 == "minos" { print $2 }')"
+    require_value "$architecture minimum macOS" "$minimum_macos" "$minimum"
+  done
+  cmp LICENSE "$bundle/Contents/Resources/LICENSE"
+  if [[ -f THIRD-PARTY-LICENSES.md ]]; then
+    cmp THIRD-PARTY-LICENSES.md "$bundle/Contents/Resources/THIRD-PARTY-LICENSES.md"
+  fi
+}
+
+xcodegen generate
+xcodebuild archive -project Sleepy.xcodeproj -scheme Sleepy -configuration Release \
+  -destination 'generic/platform=macOS' -archivePath "$archive" -derivedDataPath "$work/DerivedData" \
+  ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO
+
+ditto "$archive/Products/Applications/Sleepy.app" "$app"
+cp LICENSE "$app/Contents/Resources/"
+if [[ -f THIRD-PARTY-LICENSES.md ]]; then
+  cp THIRD-PARTY-LICENSES.md "$app/Contents/Resources/"
+fi
+codesign --force --sign - "$app"
+verify_app "$app"
+
+ditto -c -k --sequesterRsrc --keepParent "$app" "$work/$zip"
+ditto -x -k "$work/$zip" "$work/extracted"
+verify_app "$work/extracted/Sleepy.app"
+(
+  cd "$work"
+  shasum -a 256 "$zip" > "$zip.sha256"
+)
+
+mkdir "$work/package"
+mv "$work/$zip" "$work/$zip.sha256" "$work/package/"
+# Publish both verified files together without moving into an existing directory.
+ruby -e 'File.rename(*ARGV)' "$work/package" "$output"
+printf 'Commit: %s\nVersion: %s (build %s)\n' "$commit" "$version" "$build"
+xcodebuild -version
+xcodegen --version
+printf 'Host architecture: %s\n' "$(uname -m)"
+sw_vers
+printf 'Package: %s/%s\n' "$output" "$zip"
+cat "$output/$zip.sha256"

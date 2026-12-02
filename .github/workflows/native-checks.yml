@@ -1,0 +1,49 @@
+name: Native checks
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        type: string
+        required: true
+      architecture:
+        type: string
+        required: true
+    outputs:
+      macos:
+        value: ${{ jobs.checks.outputs.macos }}
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Build and test
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 20
+    outputs:
+      macos: ${{ steps.environment.outputs.macos }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-xcode
+      - name: Record the native test environment
+        id: environment
+        env:
+          EXPECTED_ARCH: ${{ inputs.architecture }}
+        run: |
+          test "$(uname -m)" = "$EXPECTED_ARCH"
+          sw_vers
+          echo "macos=$(sw_vers -productVersion) ($(sw_vers -buildVersion))" >> "$GITHUB_OUTPUT"
+      - name: Generate the Xcode project
+        run: xcodegen generate
+      - name: Check Swift formatting and lint
+        run: |
+          xcrun swift-format format --in-place --recursive --parallel Sleepy SleepyTests
+          git diff --exit-code -- Sleepy SleepyTests
+          xcrun swift-format lint --strict --recursive --parallel Sleepy SleepyTests
+      - name: Build Sleepy
+        run: xcodebuild -project Sleepy.xcodeproj -scheme Sleepy -destination "platform=macOS,arch=$(uname -m)" build
+      - name: Run XCTest natively
+        run: xcodebuild -project Sleepy.xcodeproj -scheme Sleepy -destination "platform=macOS,arch=$(uname -m)" test

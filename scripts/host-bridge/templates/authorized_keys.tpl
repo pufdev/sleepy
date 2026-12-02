@@ -1,0 +1,1 @@
+restrict,command="__FORCE_COMMAND__" __CLIENT_PUBLIC_KEY__

@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+# shellcheck source=scripts/host-bridge/lib/common.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../lib" && pwd)/common.sh"
+
+sleepy_pids() {
+  local executable="$1" pid process_command
+  for pid in $(pgrep -x -u "$(id -u)" Sleepy || true); do
+    process_command="$(ps -ww -p "$pid" -o command= || true)"
+    if [[ "$process_command" == "$executable" || "$process_command" == "$executable "* ]]; then
+      printf '%s\n' "$pid"
+    fi
+  done
+}
+
+wait_for_sleepy() {
+  local executable="$1" expected="$2" _attempt pids
+  for _attempt in {1..30}; do
+    pids="$(sleepy_pids "$executable")"
+    if [[ "$expected" == stopped && -z "$pids" ]]; then
+      return 0
+    fi
+    if [[ "$expected" == running && -n "$pids" ]]; then
+      printf 'Sleepy is running (PID %s).\n' "$pids"
+      return 0
+    fi
+    sleep 0.2
+  done
+  printf 'Sleepy did not reach the expected state (%s): %s\n' "$expected" "$executable" >&2
+  return 1
+}
+
+main() {
+  local xcodebuild_bin open_bin app_path executable pid
+  xcodebuild_bin="$(bridge_tool_path SLEEPY_BRIDGE_XCODEBUILD_BIN xcodebuild)"
+  open_bin="$(bridge_tool_path SLEEPY_BRIDGE_OPEN_BIN open)"
+  app_path=".build/Build/Products/Debug/Sleepy.app"
+
+  if [[ "$(bridge_os_name)" == Darwin ]]; then
+    executable="$(pwd -P)/$app_path/Contents/MacOS/Sleepy"
+    for pid in $(sleepy_pids "$executable"); do
+      printf 'Quitting Sleepy (PID %s).\n' "$pid"
+      kill "$pid"
+    done
+    wait_for_sleepy "$executable" stopped
+  fi
+  "${xcodebuild_bin}" -project Sleepy.xcodeproj -scheme Sleepy -destination "platform=macOS" -derivedDataPath ./.build build
+  if [[ -n "${executable:-}" ]]; then
+    bridge_exec_in_user_bootstrap "${open_bin}" -n "${app_path}"
+    wait_for_sleepy "$executable" running
+  else
+    bridge_exec_in_user_bootstrap "${open_bin}" "${app_path}"
+  fi
+
+  bridge_write_artifacts_json "{\"app_path\":$(bridge_json_string "${app_path}")}"
+}
+
+main "$@"

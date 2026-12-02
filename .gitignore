@@ -1,0 +1,7 @@
+thoughts
+.worktrees/
+.build/
+DerivedData/
+.DS_Store
+*.xcuserstate
+xcuserdata/

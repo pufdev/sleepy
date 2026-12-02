@@ -1,0 +1,67 @@
+name: Sleepy
+options:
+  createIntermediateGroups: true
+  deploymentTarget:
+    macOS: "15.0"
+settings:
+  base:
+    GENERATE_INFOPLIST_FILE: NO
+    SDKROOT: macosx
+    SWIFT_VERSION: "5.0"
+targets:
+  Sleepy:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sleepy
+        excludes:
+          - Support/Info.plist
+    settings:
+      base:
+        CODE_SIGN_STYLE: Automatic
+        CURRENT_PROJECT_VERSION: 1
+        INFOPLIST_FILE: Sleepy/Support/Info.plist
+        LD_RUNPATH_SEARCH_PATHS:
+          - $(inherited)
+          - "@executable_path/../Frameworks"
+        MARKETING_VERSION: 0.1.0
+        PRODUCT_BUNDLE_IDENTIFIER: dev.sleepy.Sleepy
+        PRODUCT_NAME: $(TARGET_NAME)
+  SleepyTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: SleepyTests
+    dependencies:
+      - target: Sleepy
+    settings:
+      base:
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: YES
+        LD_RUNPATH_SEARCH_PATHS:
+          - $(inherited)
+          - "@executable_path/../Frameworks"
+          - "@loader_path/../Frameworks"
+        PRODUCT_BUNDLE_IDENTIFIER: dev.sleepy.SleepyTests
+        PRODUCT_NAME: $(TARGET_NAME)
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Sleepy.app/Contents/MacOS/Sleepy"
+schemes:
+  Sleepy:
+    shared: true
+    build:
+      targets:
+        Sleepy: all
+        SleepyTests:
+          - test
+    test:
+      config: Debug
+      targets:
+        - name: SleepyTests
+    run:
+      config: Debug
+    analyze:
+      config: Debug
+    archive:
+      config: Release
+    profile:
+      config: Release
