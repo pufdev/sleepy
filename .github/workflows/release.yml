@@ -1,0 +1,131 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+      build: ${{ steps.tag.outputs.build }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate the tag and its commit
+        id: tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          metadata="$(scripts/release/metadata)"
+          IFS=$'\t' read -r version build _ <<< "$metadata"
+          test "$TAG" = "v$version"
+          git merge-base --is-ancestor HEAD origin/main
+          printf 'version=%s\nbuild=%s\n' "$version" "$build" >> "$GITHUB_OUTPUT"
+
+  arm64:
+    name: macOS 15 (arm64)
+    needs: validate
+    uses: ./.github/workflows/native-checks.yml
+    with:
+      runner: macos-15
+      architecture: arm64
+
+  intel:
+    name: macOS 15 (x86_64)
+    needs: validate
+    uses: ./.github/workflows/native-checks.yml
+    with:
+      runner: macos-15-intel
+      architecture: x86_64
+
+  publish:
+    name: Publish GitHub Release
+    needs: [validate, arm64, intel]
+    runs-on: macos-15
+    timeout-minutes: 30
+    concurrency:
+      group: release-${{ github.ref }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-xcode
+      - name: Package and publish the verified app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.validate.outputs.version }}
+          BUILD_NUMBER: ${{ needs.validate.outputs.build }}
+          ARM64_MACOS: ${{ needs.arm64.outputs.macos }}
+          INTEL_MACOS: ${{ needs.intel.outputs.macos }}
+        run: scripts/release/publish
+
+  cask:
+    name: Update the Homebrew tap
+    needs: publish
+    if: >-
+      ${{ !cancelled() && (needs.publish.result == 'success' ||
+          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: sleepy-cask
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Download and verify the highest published stable version
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          pattern='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+          tag="$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" |
+            jq -r --arg pattern "$pattern" '.[] | select(.draft == false and .prerelease == false)
+              | .tag_name | select(test($pattern))' | sort -V | tail -n 1)"
+          test -n "$tag"
+          version="${tag#v}"
+          zip="Sleepy-$version.zip"
+          assets="$(mktemp -d)"
+          gh release download "$tag" --dir "$assets" --pattern "$zip" --pattern "$zip.sha256"
+          digest="$(scripts/release/verify-assets "$version" "$assets")"
+          printf 'version=%s\nsha256=%s\n' "$version" "$digest" >> "$GITHUB_OUTPUT"
+      - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+        id: tap-token
+        with:
+          app-id: ${{ vars.TAP_APP_ID }}
+          private-key: ${{ secrets.TAP_APP_PRIVATE_KEY }}
+          owner: pufdev
+          repositories: homebrew-tap
+          permission-contents: write
+          permission-pull-requests: write
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          repository: pufdev/homebrew-tap
+          ref: main
+          path: tap
+          fetch-depth: 0
+          token: ${{ steps.tap-token.outputs.token }}
+      - name: Open or update the cask pull request
+        env:
+          GH_TOKEN: ${{ steps.tap-token.outputs.token }}
+          GH_REPO: pufdev/homebrew-tap
+          APP_SLUG: ${{ steps.tap-token.outputs.app-slug }}
+          VERSION: ${{ steps.release.outputs.version }}
+          SHA256: ${{ steps.release.outputs.sha256 }}
+        run: scripts/release/update-cask tap

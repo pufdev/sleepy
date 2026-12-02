@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+cd "$1"
+cask=Casks/sleepy.rb
+branch="release/sleepy-v$VERSION"
+expected="$(scripts/sleepy-cask render "$VERSION" "$SHA256")"
+if [[ -f "$cask" ]]; then
+  installed="$(scripts/sleepy-cask version "$cask")"
+  if [[ "$installed" == "$VERSION" ]]; then
+    test "$(cat "$cask")" = "$expected"
+    printf 'Sleepy %s is already in the tap.\n' "$VERSION"
+    exit 0
+  fi
+  if [[ "$(printf '%s\n' "$installed" "$VERSION" | sort -V | tail -n 1)" != "$VERSION" ]]; then
+    printf 'The tap already has a newer Sleepy version (%s).\n' "$installed"
+    exit 0
+  fi
+fi
+
+bot_id="$(gh api "users/${APP_SLUG}%5Bbot%5D" --jq .id)"
+git config user.name "${APP_SLUG}[bot]"
+git config user.email "$bot_id+${APP_SLUG}[bot]@users.noreply.github.com"
+if git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+  git switch --track "origin/$branch"
+  git diff --exit-code origin/main...HEAD -- . ":(exclude)$cask"
+  git merge --no-edit -X theirs origin/main
+else
+  git switch --create "$branch" origin/main
+fi
+mkdir -p Casks
+printf '%s\n' "$expected" > "$cask"
+git add "$cask"
+if ! git diff --cached --quiet; then
+  git commit -m "chore: update Sleepy to $VERSION"
+fi
+git push origin "HEAD:refs/heads/$branch"
+
+pr="$(gh pr list --base main --head "$branch" --state open --json number --jq '.[0].number // empty')"
+if [[ -z "$pr" ]]; then
+  notes="$(mktemp)"
+  trap 'rm -f "$notes"' EXIT
+  cat > "$notes" <<EOF
+## Summary
+
+Install Sleepy $VERSION from its verified GitHub Release ZIP.
+
+## Evidence
+
+SHA-256: $SHA256
+
+[Sleepy $VERSION](https://github.com/pufdev/sleepy/releases/tag/v$VERSION)
+
+## Merge Danger
+
+**Door:** Two-way
+
+**Blast Radius:** Homebrew
+EOF
+  pr="$(gh pr create --base main --head "$branch" --title "Update Sleepy to $VERSION" \
+    --body-file "$notes")"
+fi
+if [[ "$(gh pr view "$pr" --json state,autoMergeRequest --jq '.state == "OPEN" and .autoMergeRequest == null')" == true ]]; then
+  gh pr merge "$pr" --auto --squash
+fi
