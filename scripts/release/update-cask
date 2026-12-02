@@ -23,11 +23,11 @@ bot_id="$(gh api "users/${APP_SLUG}%5Bbot%5D" --jq .id)"
 git config user.name "${APP_SLUG}[bot]"
 git config user.email "$bot_id+${APP_SLUG}[bot]@users.noreply.github.com"
 if git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
-  git switch --track "origin/$branch"
+  git switch --detach "origin/$branch"
   git diff --exit-code origin/main...HEAD -- . ":(exclude)$cask"
   git merge --no-edit -X theirs origin/main
 else
-  git switch --create "$branch" origin/main
+  git switch --detach origin/main
 fi
 mkdir -p Casks
 printf '%s\n' "$expected" > "$cask"
