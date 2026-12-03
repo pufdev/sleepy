@@ -19,3 +19,7 @@ Open Sleepy from **Applications**. If macOS blocks the first launch, go to **Sys
 When you first choose a timer, allow Sleepy to control `loginwindow` so it can shut down your Mac. You can change this under **System Settings → Privacy & Security → Automation**.
 
 For unattended shutdown, enable **Force-quit apps if needed** in the Sleepy menu before starting a timer. At expiry, Sleepy asks ordinary apps in your session to quit and gives them 20 seconds to close. Any of those apps still running may be force-quit and lose unsaved work. This setting is off by default, and macOS can still prevent shutdown.
+
+## Logo artwork
+
+Edit [artwork/Sleepy.svg](artwork/Sleepy.svg), then run `python3 scripts/generate-logo-assets.py` to update the app icon and both menu bar variants. The script requires `rsvg-convert` from librsvg.
