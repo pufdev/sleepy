@@ -7,6 +7,7 @@ final class MenuShellMenuFactory {
         let menu: NSMenu
         fileprivate let startItems: [NSMenuItem]
         fileprivate let cancelTimer: NSMenuItem
+        fileprivate let forceQuitApps: NSMenuItem
         fileprivate let launchAtLogin: NSMenuItem
         fileprivate let loginItemFeedback: NSMenuItem
         fileprivate let loginItemsSettings: NSMenuItem
@@ -16,6 +17,7 @@ final class MenuShellMenuFactory {
                 item.isEnabled = allowsStart
             }
             cancelTimer.isHidden = !allowsCancellation
+            forceQuitApps.isEnabled = allowsStart
         }
 
         func updateLaunchAtLogin(state: LoginItemState, failure: String?) {
@@ -60,6 +62,8 @@ final class MenuShellMenuFactory {
         cancelTimerAction: Selector,
         hideCountdownAction: Selector,
         hideCountdown: Bool,
+        forceQuitAppsAction: Selector,
+        forceQuitApps: Bool,
         launchAtLoginAction: Selector,
         openLoginItemsSettingsAction: Selector,
         quitAction: Selector
@@ -106,6 +110,16 @@ final class MenuShellMenuFactory {
         hideCountdownItem.state = hideCountdown ? .on : .off
         menu.addItem(hideCountdownItem)
 
+        let forceQuitAppsItem = CheckmarkedMenuItem(
+            title: "Force-quit apps if needed",
+            action: forceQuitAppsAction,
+            keyEquivalent: ""
+        )
+        forceQuitAppsItem.target = target
+        forceQuitAppsItem.onStateImage = nil
+        forceQuitAppsItem.state = forceQuitApps ? .on : .off
+        menu.addItem(forceQuitAppsItem)
+
         let launchAtLogin = CheckmarkedMenuItem(
             title: "Launch at Login",
             action: launchAtLoginAction,
@@ -137,10 +151,25 @@ final class MenuShellMenuFactory {
             menu: menu,
             startItems: presets + [customTimer],
             cancelTimer: cancelTimer,
+            forceQuitApps: forceQuitAppsItem,
             launchAtLogin: launchAtLogin,
             loginItemFeedback: loginItemFeedback,
             loginItemsSettings: loginItemsSettings
         )
+    }
+
+    @MainActor
+    func confirmForceQuitApps(from menu: NSMenu) -> Bool {
+        menu.cancelTracking()
+        let alert = NSAlert()
+        alert.messageText = "Enable force-quitting apps?"
+        alert.informativeText = """
+            When the timer ends, Sleepy asks open apps to quit. Apps still open after \
+            \(AppQuitter.gracePeriodSeconds) seconds may be force-quit and lose unsaved work.
+            """
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Enable")
+        return runAlert(alert) == .alertSecondButtonReturn
     }
 
     @MainActor

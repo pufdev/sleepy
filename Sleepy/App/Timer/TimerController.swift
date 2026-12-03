@@ -29,6 +29,7 @@ final class TimerController: ObservableObject {
         case authorizing
         case choosingDuration
         case active(remainingSeconds: Int64)
+        case quittingApps
         case requestingShutdown
         case startFailed
         case expiryFailed
@@ -36,7 +37,7 @@ final class TimerController: ObservableObject {
 
         var allowsStart: Bool {
             switch self {
-            case .authorizing, .choosingDuration, .active, .requestingShutdown: false
+            case .authorizing, .choosingDuration, .active, .quittingApps, .requestingShutdown: false
             case .idle, .startFailed, .expiryFailed, .shutdownUnconfirmed: true
             }
         }
@@ -58,17 +59,21 @@ final class TimerController: ObservableObject {
 
     private let now: () -> SuspendingClock.Instant
     private let shutdown: ShutdownRequesting
+    private let appQuitter: AppQuitter
     private var deadline: SuspendingClock.Instant?
+    private var forceQuitApps = false
     private var ticker: Timer?
     private var pendingStartID: UUID?
     private var shutdownTask: Task<Void, Never>?
 
     init(
         now: @escaping () -> SuspendingClock.Instant = { SuspendingClock().now },
-        shutdown: ShutdownRequesting = SystemShutdown()
+        shutdown: ShutdownRequesting = SystemShutdown(),
+        appQuitter: AppQuitter? = nil
     ) {
         self.now = now
         self.shutdown = shutdown
+        self.appQuitter = appQuitter ?? AppQuitter()
     }
 
     deinit {
@@ -77,18 +82,21 @@ final class TimerController: ObservableObject {
     }
 
     @discardableResult
-    func start(duration: ShutdownDuration) async -> StartResult {
-        await authorizeAndStart { duration }
+    func start(duration: ShutdownDuration, forceQuitApps: Bool = false) async -> StartResult {
+        await authorizeAndStart(forceQuitApps: forceQuitApps) { duration }
     }
 
-    func start(choosingDuration: () async -> ShutdownDuration?) async -> StartResult {
-        await authorizeAndStart {
+    func start(forceQuitApps: Bool = false, choosingDuration: () async -> ShutdownDuration?) async -> StartResult {
+        await authorizeAndStart(forceQuitApps: forceQuitApps) {
             state = .choosingDuration
             return await choosingDuration()
         }
     }
 
-    private func authorizeAndStart(resolveDuration: () async -> ShutdownDuration?) async -> StartResult {
+    private func authorizeAndStart(
+        forceQuitApps: Bool,
+        resolveDuration: () async -> ShutdownDuration?
+    ) async -> StartResult {
         guard deadline == nil, pendingStartID == nil, shutdownTask == nil, !Task.isCancelled else { return .ignored }
 
         let previousState = state
@@ -134,6 +142,7 @@ final class TimerController: ObservableObject {
             return .ignored
         }
 
+        self.forceQuitApps = forceQuitApps
         deadline = now() + .seconds(duration.seconds)
 
         let ticker = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
@@ -152,12 +161,19 @@ final class TimerController: ObservableObject {
 
         let remaining = now().duration(to: deadline)
         guard remaining > .zero else {
+            let shouldForceQuitApps = forceQuitApps
             clearCountdown()
-            shutdownTask = Task { [weak self, shutdown] in
+            shutdownTask = Task { [weak self, appQuitter, shutdown] in
                 guard !Task.isCancelled else { return }
 
                 let result: State
                 do {
+                    if shouldForceQuitApps {
+                        try await appQuitter.quitApps()
+                        try Task.checkCancellation()
+                        self?.state = .requestingShutdown
+                    }
+                    try Task.checkCancellation()
                     try await shutdown.requestShutdown()
                     result = .idle
                 } catch ShutdownError.replyTimedOut {
@@ -170,7 +186,7 @@ final class TimerController: ObservableObject {
                 self.shutdownTask = nil
                 self.state = result
             }
-            state = .requestingShutdown
+            state = shouldForceQuitApps ? .quittingApps : .requestingShutdown
             return
         }
 
@@ -191,6 +207,7 @@ final class TimerController: ObservableObject {
 
     private func clearCountdown() {
         deadline = nil
+        forceQuitApps = false
         ticker?.invalidate()
         ticker = nil
     }
