@@ -76,22 +76,25 @@ final class TimerControllerTests: XCTestCase {
         let replacement = FakeShutdownApplication()
         second.processIdentifier += 1
         var runningApps = [first, second]
-        let appQuitter = AppQuitter(runningApplications: { runningApps }) { duration in
-            if duration < .seconds(20) {
-                XCTAssertEqual(second.forceQuitCount, 1)
+        let appQuitter = AppQuitter(
+            runningApplications: { runningApps },
+            sleep: { duration in
+                if duration < .seconds(20) {
+                    XCTAssertEqual(second.forceQuitCount, 1)
+                    XCTAssertEqual(shutdown.requestCount, 0)
+                    second.isTerminated = true
+                    return
+                }
+                XCTAssertEqual(duration, .seconds(20))
+                XCTAssertEqual(first.quitCount, 1)
+                XCTAssertEqual(second.quitCount, 1)
+                XCTAssertEqual(first.forceQuitCount, 0)
+                XCTAssertEqual(second.forceQuitCount, 0)
                 XCTAssertEqual(shutdown.requestCount, 0)
-                second.isTerminated = true
-                return
+                first.isTerminated = true
+                runningApps = [replacement, second]
             }
-            XCTAssertEqual(duration, .seconds(20))
-            XCTAssertEqual(first.quitCount, 1)
-            XCTAssertEqual(second.quitCount, 1)
-            XCTAssertEqual(first.forceQuitCount, 0)
-            XCTAssertEqual(second.forceQuitCount, 0)
-            XCTAssertEqual(shutdown.requestCount, 0)
-            first.isTerminated = true
-            runningApps = [replacement, second]
-        }
+        )
         shutdown.onRequest = {
             XCTAssertEqual(first.forceQuitCount, 0)
             XCTAssertEqual(second.forceQuitCount, 1)
@@ -141,9 +144,10 @@ final class TimerControllerTests: XCTestCase {
         var now = SuspendingClock().now
         let shutdown = FakeShutdown()
         let app = FakeShutdownApplication()
-        let appQuitter = AppQuitter(runningApplications: { [app] }) { _ in
-            shutdown.quietAuthorizationError = ShutdownError.permissionDenied
-        }
+        let appQuitter = AppQuitter(
+            runningApplications: { [app] },
+            sleep: { _ in shutdown.quietAuthorizationError = ShutdownError.permissionDenied }
+        )
         let timer = TimerController(now: { now }, shutdown: shutdown, appQuitter: appQuitter)
 
         await timer.start(duration: .init(preset: .oneHour), forceQuitApps: true)
@@ -174,7 +178,7 @@ final class TimerControllerTests: XCTestCase {
         let excluded = [sleepy, finder, systemApp, accessory, otherUserApp]
         let normalApp = FakeShutdownApplication()
         normalApp.bundleURL = URL(fileURLWithPath: "/System/Applications/TextEdit.app")
-        let appQuitter = AppQuitter(runningApplications: { excluded + [normalApp] }) { _ in }
+        let appQuitter = AppQuitter(runningApplications: { excluded + [normalApp] }, sleep: { _ in })
         let timer = TimerController(now: { now }, shutdown: shutdown, appQuitter: appQuitter)
 
         await timer.start(duration: .init(preset: .oneHour), forceQuitApps: true)
