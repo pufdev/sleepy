@@ -161,7 +161,7 @@ final class MenuShellMenuFactory {
     @MainActor
     func confirmForceQuitApps(from menu: NSMenu) -> Bool {
         menu.cancelTracking()
-        let alert = NSAlert()
+        let alert = Self.makeAlert()
         alert.messageText = "Enable force-quitting apps?"
         alert.informativeText = """
             When the timer ends, Sleepy asks ordinary apps in your session to quit. Apps still open after \
@@ -184,11 +184,20 @@ final class MenuShellMenuFactory {
 
     @MainActor
     private static func makePermissionAlert() -> NSAlert {
-        let alert = NSAlert()
+        let alert = makeAlert()
         alert.messageText = "Shutdown permission required"
         alert.informativeText = "Sleepy needs permission to shut down your Mac when the timer ends."
         alert.addButton(withTitle: "Open System Settings")
         alert.addButton(withTitle: "Cancel")
+        return alert
+    }
+
+    @MainActor
+    private static func makeAlert() -> NSAlert {
+        let alert = NSAlert()
+        if let iconURL = Bundle.main.url(forResource: "AppIcon", withExtension: "icns") {
+            alert.icon = NSImage(contentsOf: iconURL)
+        }
         return alert
     }
 

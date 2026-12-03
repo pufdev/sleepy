@@ -184,6 +184,24 @@ final class AppLifecycleControllerTests: XCTestCase {
     }
 
     @MainActor
+    func testForceQuitWarningUsesTheBundledAppIcon() throws {
+        let iconURL = try XCTUnwrap(Bundle.main.url(forResource: "AppIcon", withExtension: "icns"))
+        let bundledIcon = try XCTUnwrap(NSImage(contentsOf: iconURL))
+        let expectedImage = try XCTUnwrap(bundledIcon.tiffRepresentation)
+        let previousIcon = NSApp.applicationIconImage
+        NSApp.applicationIconImage = try XCTUnwrap(
+            NSImage(systemSymbolName: "questionmark.app", accessibilityDescription: nil)
+        )
+        defer { NSApp.applicationIconImage = previousIcon }
+
+        let menuFactory = MenuShellMenuFactory(runAlert: { alert in
+            XCTAssertEqual(alert.icon?.tiffRepresentation, expectedImage)
+            return .alertFirstButtonReturn
+        })
+        XCTAssertFalse(menuFactory.confirmForceQuitApps(from: NSMenu()))
+    }
+
+    @MainActor
     func testForceQuitPreferenceWarnsBeforeEnablingAndAppliesToBothTimerChoices() async throws {
         var now = SuspendingClock().now
         var confirmEnable = false
