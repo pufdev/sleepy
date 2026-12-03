@@ -164,7 +164,7 @@ final class MenuShellMenuFactory {
         let alert = NSAlert()
         alert.messageText = "Enable force-quitting apps?"
         alert.informativeText = """
-            When the timer ends, Sleepy asks open apps to quit. Apps still open after \
+            When the timer ends, Sleepy asks ordinary apps in your session to quit. Apps still open after \
             \(AppQuitter.gracePeriodSeconds) seconds may be force-quit and lose unsaved work.
             """
         alert.addButton(withTitle: "Cancel")

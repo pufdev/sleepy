@@ -55,13 +55,17 @@ final class TimerController: ObservableObject {
         case failed
     }
 
+    private struct Countdown {
+        let deadline: SuspendingClock.Instant
+        let forceQuitApps: Bool
+    }
+
     @Published private(set) var state: State = .idle
 
     private let now: () -> SuspendingClock.Instant
     private let shutdown: ShutdownRequesting
     private let appQuitter: AppQuitter
-    private var deadline: SuspendingClock.Instant?
-    private var forceQuitApps = false
+    private var countdown: Countdown?
     private var ticker: Timer?
     private var pendingStartID: UUID?
     private var shutdownTask: Task<Void, Never>?
@@ -97,7 +101,7 @@ final class TimerController: ObservableObject {
         forceQuitApps: Bool,
         resolveDuration: () async -> ShutdownDuration?
     ) async -> StartResult {
-        guard deadline == nil, pendingStartID == nil, shutdownTask == nil, !Task.isCancelled else { return .ignored }
+        guard countdown == nil, pendingStartID == nil, shutdownTask == nil, !Task.isCancelled else { return .ignored }
 
         let previousState = state
         let id = UUID()
@@ -111,7 +115,7 @@ final class TimerController: ObservableObject {
 
         let authorization: Result<Void, Error>
         do {
-            try await shutdown.requestAuthorization()
+            try await shutdown.requestAuthorization(askUserIfNeeded: true)
             authorization = .success(())
         } catch {
             authorization = .failure(error)
@@ -142,8 +146,7 @@ final class TimerController: ObservableObject {
             return .ignored
         }
 
-        self.forceQuitApps = forceQuitApps
-        deadline = now() + .seconds(duration.seconds)
+        countdown = Countdown(deadline: now() + .seconds(duration.seconds), forceQuitApps: forceQuitApps)
 
         let ticker = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -157,19 +160,20 @@ final class TimerController: ObservableObject {
     }
 
     func refresh() {
-        guard let deadline else { return }
+        guard let countdown else { return }
 
-        let remaining = now().duration(to: deadline)
+        let remaining = now().duration(to: countdown.deadline)
         guard remaining > .zero else {
-            let shouldForceQuitApps = forceQuitApps
             clearCountdown()
             shutdownTask = Task { [weak self, appQuitter, shutdown] in
                 guard !Task.isCancelled else { return }
 
                 let result: State
                 do {
-                    if shouldForceQuitApps {
-                        try await appQuitter.quitApps()
+                    if countdown.forceQuitApps {
+                        try await appQuitter.quitApps {
+                            try await shutdown.requestAuthorization(askUserIfNeeded: false)
+                        }
                         try Task.checkCancellation()
                         self?.state = .requestingShutdown
                     }
@@ -186,7 +190,7 @@ final class TimerController: ObservableObject {
                 self.shutdownTask = nil
                 self.state = result
             }
-            state = shouldForceQuitApps ? .quittingApps : .requestingShutdown
+            state = countdown.forceQuitApps ? .quittingApps : .requestingShutdown
             return
         }
 
@@ -206,8 +210,7 @@ final class TimerController: ObservableObject {
     }
 
     private func clearCountdown() {
-        deadline = nil
-        forceQuitApps = false
+        countdown = nil
         ticker?.invalidate()
         ticker = nil
     }

@@ -23,19 +23,20 @@ struct AppQuitter {
     ]
 
     private let runningApplications: () -> [any ShutdownApplication]
-    private let waitForGracePeriod: (Duration) async throws -> Void
+    private let sleep: (Duration) async throws -> Void
 
     init(
         runningApplications: @escaping () -> [any ShutdownApplication] = { NSWorkspace.shared.runningApplications },
-        waitForGracePeriod: @escaping (Duration) async throws -> Void = {
+        sleep: @escaping (Duration) async throws -> Void = {
             try await Task.sleep(for: $0, clock: .suspending)
         }
     ) {
         self.runningApplications = runningApplications
-        self.waitForGracePeriod = waitForGracePeriod
+        self.sleep = sleep
     }
 
-    func quitApps() async throws {
+    func quitApps(checkAuthorization: () async throws -> Void) async throws {
+        try await checkAuthorization()
         try Task.checkCancellation()
         // Keep the AppKit instances so a replacement process is never looked up by PID.
         let apps = runningApplications().filter(Self.isEligible)
@@ -45,11 +46,21 @@ struct AppQuitter {
             _ = app.terminate()
         }
 
-        try await waitForGracePeriod(.seconds(Self.gracePeriodSeconds))
+        try await sleep(.seconds(Self.gracePeriodSeconds))
+        try await checkAuthorization()
         try Task.checkCancellation()
 
+        var forcedApps: [any ShutdownApplication] = []
         for app in apps where !app.isTerminated && app.isOwnedByCurrentUser {
-            _ = app.forceTerminate()
+            if app.forceTerminate() {
+                forcedApps.append(app)
+            }
+        }
+
+        // AppKit can return while a force-quit app is still exiting. Give the group up to one second.
+        for _ in 0..<10 {
+            guard forcedApps.contains(where: { !$0.isTerminated }) else { return }
+            try await sleep(.milliseconds(100))
         }
     }
 

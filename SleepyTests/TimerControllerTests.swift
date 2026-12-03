@@ -64,6 +64,7 @@ final class TimerControllerTests: XCTestCase {
         timer.refresh()
         await waitForTimerState(.idle, in: timer)
         XCTAssertEqual(shutdown.requestCount, 1)
+        XCTAssertEqual(shutdown.quietAuthorizationCount, 0)
     }
 
     @MainActor
@@ -76,6 +77,12 @@ final class TimerControllerTests: XCTestCase {
         second.processIdentifier += 1
         var runningApps = [first, second]
         let appQuitter = AppQuitter(runningApplications: { runningApps }) { duration in
+            if duration < .seconds(20) {
+                XCTAssertEqual(second.forceQuitCount, 1)
+                XCTAssertEqual(shutdown.requestCount, 0)
+                second.isTerminated = true
+                return
+            }
             XCTAssertEqual(duration, .seconds(20))
             XCTAssertEqual(first.quitCount, 1)
             XCTAssertEqual(second.quitCount, 1)
@@ -88,6 +95,7 @@ final class TimerControllerTests: XCTestCase {
         shutdown.onRequest = {
             XCTAssertEqual(first.forceQuitCount, 0)
             XCTAssertEqual(second.forceQuitCount, 1)
+            XCTAssertTrue(second.isTerminated)
         }
         let timer = TimerController(now: { now }, shutdown: shutdown, appQuitter: appQuitter)
 
@@ -104,6 +112,49 @@ final class TimerControllerTests: XCTestCase {
         XCTAssertEqual(replacement.quitCount, 0)
         XCTAssertEqual(replacement.forceQuitCount, 0)
         XCTAssertEqual(shutdown.requestCount, 1)
+        XCTAssertEqual(shutdown.quietAuthorizationCount, 2)
+    }
+
+    @MainActor
+    func testRevokedAuthorizationBeforeExpiryPreventsAllAppQuits() async {
+        var now = SuspendingClock().now
+        let shutdown = FakeShutdown()
+        let appQuitter = AppQuitter(runningApplications: {
+            XCTFail("An unauthorized timer should leave apps untouched")
+            return []
+        })
+        let timer = TimerController(now: { now }, shutdown: shutdown, appQuitter: appQuitter)
+
+        await timer.start(duration: .init(preset: .oneHour), forceQuitApps: true)
+        shutdown.quietAuthorizationError = ShutdownError.permissionDenied
+
+        now += .seconds(3_600)
+        timer.refresh()
+        await waitForTimerState(.expiryFailed, in: timer)
+
+        XCTAssertEqual(shutdown.authorizationCount, 1)
+        XCTAssertEqual(shutdown.requestCount, 0)
+    }
+
+    @MainActor
+    func testRevokedAuthorizationDuringGracePreventsForceQuitAndShutdown() async {
+        var now = SuspendingClock().now
+        let shutdown = FakeShutdown()
+        let app = FakeShutdownApplication()
+        let appQuitter = AppQuitter(runningApplications: { [app] }) { _ in
+            shutdown.quietAuthorizationError = ShutdownError.permissionDenied
+        }
+        let timer = TimerController(now: { now }, shutdown: shutdown, appQuitter: appQuitter)
+
+        await timer.start(duration: .init(preset: .oneHour), forceQuitApps: true)
+        now += .seconds(3_600)
+        timer.refresh()
+        await waitForTimerState(.expiryFailed, in: timer)
+
+        XCTAssertEqual(app.quitCount, 1)
+        XCTAssertEqual(app.forceQuitCount, 0)
+        XCTAssertEqual(shutdown.authorizationCount, 1)
+        XCTAssertEqual(shutdown.requestCount, 0)
     }
 
     @MainActor
@@ -359,13 +410,20 @@ private final class FakeShutdownApplication: ShutdownApplication {
 @MainActor
 final class FakeShutdown: ShutdownRequesting {
     var authorizationError: Error?
+    var quietAuthorizationError: Error?
     var requestError: Error?
     var onAuthorization: (() async -> Void)?
     var onRequest: (() async -> Void)?
     private(set) var authorizationCount = 0
+    private(set) var quietAuthorizationCount = 0
     private(set) var requestCount = 0
 
-    func requestAuthorization() async throws {
+    func requestAuthorization(askUserIfNeeded: Bool) async throws {
+        guard askUserIfNeeded else {
+            quietAuthorizationCount += 1
+            if let quietAuthorizationError { throw quietAuthorizationError }
+            return
+        }
         authorizationCount += 1
         await onAuthorization?()
         if let authorizationError { throw authorizationError }

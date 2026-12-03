@@ -2,7 +2,7 @@ import Carbon
 import Foundation
 
 protocol ShutdownRequesting {
-    @MainActor func requestAuthorization() async throws
+    @MainActor func requestAuthorization(askUserIfNeeded: Bool) async throws
     @MainActor func requestShutdown() async throws
 }
 
@@ -14,11 +14,13 @@ enum ShutdownError: Error {
 struct SystemShutdown: ShutdownRequesting {
     private static let eventQueue = DispatchQueue(label: "dev.sleepy.shutdown-events", qos: .userInitiated)
 
-    func requestAuthorization() async throws {
+    func requestAuthorization(askUserIfNeeded: Bool) async throws {
         try await Self.performOnEventQueue {
             let target = try loginWindowTarget()
-            let status = AEDeterminePermissionToAutomateTarget(target.aeDesc, kCoreEventClass, kAEShutDown, true)
-            if status == errAEEventNotPermitted {
+            let status = AEDeterminePermissionToAutomateTarget(
+                target.aeDesc, kCoreEventClass, kAEShutDown, askUserIfNeeded
+            )
+            if status == errAEEventNotPermitted || status == errAEEventWouldRequireUserConsent {
                 throw ShutdownError.permissionDenied
             }
             try Self.requireSuccess(status)
