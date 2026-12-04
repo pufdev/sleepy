@@ -36,11 +36,16 @@ notes="$work/notes.md"
   if [[ -s CHANGELOG.md ]]; then
     # Include this version's section when the changelog has an entry for it.
     awk -v v="$VERSION" '
-      /^## / { if (entry) exit; entry = ($2 == v || $2 == "[" v "]") }
+      /^## / {
+        if (entry) exit
+        heading = $2
+        sub(/\]\(.*/, "]", heading)
+        entry = (heading == v || heading == "[" v "]")
+      }
       entry { print }
     ' CHANGELOG.md
-    printf '\n'
   fi
+  printf '\n## Release details\n\n'
   printf -- '- Tag %s at commit %s\n- App version %s (build %s)\n' \
     "$tag" "$commit" "$VERSION" "$BUILD_NUMBER"
   printf -- '- Packaged with %s and XcodeGen %s\n' "$(xcodebuild -version | paste -sd ' ' -)" "$(xcodegen --version | awk '{print $NF}')"

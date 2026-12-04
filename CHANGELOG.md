@@ -1,6 +1,10 @@
 # Changelog
 
-## [0.2.0] - 2026-12-04
+Sleepy tracks notable changes using [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and releases using [Semantic Versioning](https://semver.org/).
+
+## [Unreleased](https://github.com/pufdev/sleepy/compare/v0.2.0...HEAD)
+
+## [0.2.0](https://github.com/pufdev/sleepy/compare/v0.1.1...v0.2.0) - 2026-12-04
 
 ### Added
 
@@ -10,7 +14,7 @@
 
 - Matched the crescent and star across the app icon, alerts, and both menu bar states.
 
-## [0.1.1] - 2026-12-02
+## [0.1.1](https://github.com/pufdev/sleepy/compare/v0.1.0...v0.1.1) - 2026-12-02
 
 ### Changed
 
