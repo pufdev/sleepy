@@ -4,6 +4,10 @@ Sleepy tracks notable changes using [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased](https://github.com/pufdev/sleepy/compare/v0.2.0...HEAD)
 
+### Added
+
+- Added **About Sleepy** to the menu so you can check the app version and build number.
+
 ## [0.2.0](https://github.com/pufdev/sleepy/compare/v0.1.1...v0.2.0) - 2026-12-04
 
 ### Added

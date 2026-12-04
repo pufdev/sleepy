@@ -66,6 +66,7 @@ final class AppLifecycleController: NSObject, NSMenuDelegate {
             forceQuitApps: forceQuitApps,
             launchAtLoginAction: #selector(launchAtLoginSelected(_:)),
             openLoginItemsSettingsAction: #selector(openLoginItemsSettings(_:)),
+            aboutAction: #selector(aboutSelected(_:)),
             quitAction: #selector(quitSelected(_:))
         )
         self.timerMenu = timerMenu
@@ -225,6 +226,12 @@ final class AppLifecycleController: NSObject, NSMenuDelegate {
 
     @objc private func openLoginItemsSettings(_ sender: NSMenuItem) {
         loginItemService.openLoginItemsSettings()
+    }
+
+    @objc private func aboutSelected(_ sender: NSMenuItem) {
+        sender.menu?.cancelTracking()
+        NSApp.activate()
+        NSApp.orderFrontStandardAboutPanel(sender)
     }
 
     @objc private func quitSelected(_ sender: Any?) {

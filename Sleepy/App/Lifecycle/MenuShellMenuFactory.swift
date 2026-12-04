@@ -66,6 +66,7 @@ final class MenuShellMenuFactory {
         forceQuitApps: Bool,
         launchAtLoginAction: Selector,
         openLoginItemsSettingsAction: Selector,
+        aboutAction: Selector,
         quitAction: Selector
     ) -> TimerMenu {
         let menu = NSMenu()
@@ -138,6 +139,10 @@ final class MenuShellMenuFactory {
         menu.addItem(loginItemsSettings)
 
         menu.addItem(.separator())
+
+        let aboutItem = NSMenuItem(title: "About Sleepy", action: aboutAction, keyEquivalent: "")
+        aboutItem.target = target
+        menu.addItem(aboutItem)
 
         let quitItem = NSMenuItem(
             title: "Quit Sleepy",
