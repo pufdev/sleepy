@@ -5,6 +5,7 @@ import ServiceManagement
 @MainActor
 final class AppLifecycleController: NSObject, NSMenuDelegate {
     private static let showTimerInMenuBarKey = "showTimerInMenuBar"
+    private static let forceQuitAppsKey = "forceQuitApps"
 
     private let statusItemManager: StatusItemManaging
     private let menuFactory: MenuShellMenuFactory
@@ -20,6 +21,8 @@ final class AppLifecycleController: NSObject, NSMenuDelegate {
     private var timerMenu: MenuShellMenuFactory.TimerMenu?
     private var loginItemFailure: (state: LoginItemState, message: String)?
     private var timerSubscriptions = Set<AnyCancellable>()
+
+    private var forceQuitApps: Bool { defaults.bool(forKey: Self.forceQuitAppsKey) }
 
     init(
         statusItemManager: StatusItemManaging = SystemStatusItemManager(),
@@ -59,6 +62,8 @@ final class AppLifecycleController: NSObject, NSMenuDelegate {
             cancelTimerAction: #selector(cancelTimerSelected(_:)),
             hideCountdownAction: #selector(hideCountdownSelected(_:)),
             hideCountdown: !showTimerInMenuBar,
+            forceQuitAppsAction: #selector(forceQuitAppsSelected(_:)),
+            forceQuitApps: forceQuitApps,
             launchAtLoginAction: #selector(launchAtLoginSelected(_:)),
             openLoginItemsSettingsAction: #selector(openLoginItemsSettings(_:)),
             quitAction: #selector(quitSelected(_:))
@@ -128,17 +133,17 @@ final class AppLifecycleController: NSObject, NSMenuDelegate {
 
     @objc private func presetSelected(_ sender: NSMenuItem) {
         guard let preset = sender.representedObject as? TimerController.Preset else { return }
-        startTimer(from: sender) { timer in
-            await timer.start(duration: .init(preset: preset))
+        startTimer(from: sender) { timer, forceQuitApps in
+            await timer.start(duration: .init(preset: preset), forceQuitApps: forceQuitApps)
         }
     }
 
     @objc private func customTimerSelected(_ sender: NSMenuItem) {
         sender.menu?.cancelTracking()
-        startTimer(from: sender) { [weak self] timer in
+        startTimer(from: sender) { [weak self] timer, forceQuitApps in
             guard let self, let item = self.statusItem, let anchor = item.popoverAnchor else { return .ignored }
             var choice = CustomTimerChoice.dismissed
-            let result = await timer.start {
+            let result = await timer.start(forceQuitApps: forceQuitApps) {
                 choice = await self.customTimerPopover.chooseDuration(relativeTo: anchor)
                 guard case .start(let duration) = choice else { return nil }
                 return duration
@@ -152,11 +157,11 @@ final class AppLifecycleController: NSObject, NSMenuDelegate {
 
     private func startTimer(
         from sender: NSMenuItem,
-        start: @escaping @MainActor (TimerController) async -> TimerController.StartResult
+        start: @escaping @MainActor (TimerController, Bool) async -> TimerController.StartResult
     ) {
         Task { [weak self, weak menu = sender.menu] in
             guard let self, let menu, statusItem?.menu === menu else { return }
-            if await start(timer) == .permissionDenied, statusItem?.menu === menu {
+            if await start(timer, forceQuitApps) == .permissionDenied, statusItem?.menu === menu {
                 menuFactory.showPermissionDeniedAlert(from: menu)
             }
         }
@@ -171,6 +176,18 @@ final class AppLifecycleController: NSObject, NSMenuDelegate {
         defaults.set(shouldShowTimer, forKey: Self.showTimerInMenuBarKey)
         sender.state = shouldShowTimer ? .off : .on
         showTimerInMenuBar = shouldShowTimer
+    }
+
+    @objc private func forceQuitAppsSelected(_ sender: NSMenuItem) {
+        guard let menu = sender.menu, statusItem?.menu === menu, timer.state.allowsStart else { return }
+
+        let enable = sender.state == .off
+        if enable {
+            guard menuFactory.confirmForceQuitApps(from: menu), statusItem?.menu === menu, timer.state.allowsStart
+            else { return }
+        }
+        defaults.set(enable, forKey: Self.forceQuitAppsKey)
+        sender.state = enable ? .on : .off
     }
 
     @objc private func launchAtLoginSelected(_ sender: NSMenuItem) {

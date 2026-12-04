@@ -24,6 +24,9 @@ struct MenuShellContent: Equatable {
             )
             timerStatusText = "Shutdown in \(countdown)"
             showsTimerError = false
+        case .quittingApps:
+            timerStatusText = "Closing apps before shutdown…"
+            showsTimerError = false
         case .requestingShutdown:
             timerStatusText = "Requesting shutdown…"
             showsTimerError = false

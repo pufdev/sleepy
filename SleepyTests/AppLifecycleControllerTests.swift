@@ -184,6 +184,95 @@ final class AppLifecycleControllerTests: XCTestCase {
     }
 
     @MainActor
+    func testForceQuitWarningUsesTheBundledAppIcon() throws {
+        let iconURL = try XCTUnwrap(Bundle.main.url(forResource: "AppIcon", withExtension: "icns"))
+        let bundledIcon = try XCTUnwrap(NSImage(contentsOf: iconURL))
+        let expectedImage = try XCTUnwrap(bundledIcon.tiffRepresentation)
+        let previousIcon = NSApp.applicationIconImage
+        NSApp.applicationIconImage = try XCTUnwrap(
+            NSImage(systemSymbolName: "questionmark.app", accessibilityDescription: nil)
+        )
+        defer { NSApp.applicationIconImage = previousIcon }
+
+        let menuFactory = MenuShellMenuFactory(runAlert: { alert in
+            XCTAssertEqual(alert.icon?.tiffRepresentation, expectedImage)
+            return .alertFirstButtonReturn
+        })
+        XCTAssertFalse(menuFactory.confirmForceQuitApps(from: NSMenu()))
+    }
+
+    @MainActor
+    func testForceQuitPreferenceWarnsBeforeEnablingAndAppliesToBothTimerChoices() async throws {
+        var now = SuspendingClock().now
+        var confirmEnable = false
+        var warnings = 0
+        var snapshots = 0
+        let shutdown = FakeShutdown()
+        let appQuitter = AppQuitter(runningApplications: {
+            snapshots += 1
+            return []
+        })
+        let timer = TimerController(now: { now }, shutdown: shutdown, appQuitter: appQuitter)
+        let defaults = try makeIsolatedDefaults()
+        let manager = FakeStatusItemManager()
+        let duration = try XCTUnwrap(TimerController.ShutdownDuration(minutesText: "1"))
+        let menuFactory = MenuShellMenuFactory(runAlert: { alert in
+            warnings += 1
+            XCTAssertTrue(alert.informativeText.contains("lose unsaved work"))
+            return confirmEnable ? .alertSecondButtonReturn : .alertFirstButtonReturn
+        })
+        func makeController() -> AppLifecycleController {
+            AppLifecycleController(
+                statusItemManager: manager,
+                menuFactory: menuFactory,
+                customTimerPopover: FakeCustomTimerPopover { _ in .start(duration) },
+                timer: timer,
+                defaults: defaults,
+                loginItemService: FakeLoginItemService()
+            )
+        }
+
+        let controller = makeController()
+        controller.start()
+        defer { controller.stop() }
+        let menu = try XCTUnwrap(manager.statusItem.menu)
+        let preference = try XCTUnwrap(menu.item(withTitle: "Force-quit apps if needed"))
+        XCTAssertEqual(preference.state, .off)
+        menu.performActionForItem(at: menu.index(of: preference))
+        XCTAssertEqual(preference.state, .off)
+        confirmEnable = true
+        menu.performActionForItem(at: menu.index(of: preference))
+        XCTAssertEqual(preference.state, .on)
+        XCTAssertEqual(warnings, 2)
+        controller.stop()
+
+        let relaunched = makeController()
+        relaunched.start()
+        defer { relaunched.stop() }
+        let relaunchedMenu = try XCTUnwrap(manager.statusItem.menu)
+        let restoredPreference = try XCTUnwrap(relaunchedMenu.item(withTitle: preference.title))
+        XCTAssertEqual(restoredPreference.state, .on)
+
+        for (title, seconds) in [("1h", Int64(3_600)), ("Custom Timer", 60)] {
+            let item = try XCTUnwrap(relaunchedMenu.item(withTitle: title))
+            relaunchedMenu.performActionForItem(at: relaunchedMenu.index(of: item))
+            await waitForTimerState(.active(remainingSeconds: seconds), in: timer)
+            XCTAssertFalse(restoredPreference.isEnabled)
+            now += .seconds(seconds)
+            timer.refresh()
+            await waitForTimerState(.idle, in: timer)
+            XCTAssertTrue(restoredPreference.isEnabled)
+        }
+        XCTAssertEqual(snapshots, 2)
+        XCTAssertEqual(shutdown.authorizationCount, 2)
+        XCTAssertEqual(shutdown.requestCount, 2)
+
+        relaunchedMenu.performActionForItem(at: relaunchedMenu.index(of: restoredPreference))
+        XCTAssertEqual(restoredPreference.state, .off)
+        XCTAssertEqual(warnings, 2)
+    }
+
+    @MainActor
     func testNativeMenuStartsRefreshesAndCancelsATimer() async throws {
         var now = SuspendingClock().now
         let timer = TimerController(now: { now }, shutdown: FakeShutdown())
@@ -600,12 +689,14 @@ final class AppLifecycleControllerTests: XCTestCase {
     }
 
     @MainActor
-    func testDeniedPermissionShowsOnlyThePermissionAlertForPresetsAndCustomTimer() async throws {
+    func testDeniedPermissionPreventsAppQuitsForEitherTimerChoice() async throws {
+        var now = SuspendingClock().now
         var alertShown: XCTestExpectation?
         var response = NSApplication.ModalResponse.alertSecondButtonReturn
         var settingsOpenCount = 0
         let menuFactory = MenuShellMenuFactory(
             runAlert: { alert in
+                if alert.buttons.last?.title == "Enable" { return .alertSecondButtonReturn }
                 XCTAssertEqual(alert.buttons.map(\.title), ["Open System Settings", "Cancel"])
                 XCTAssertNil(alert.accessoryView)
                 alertShown?.fulfill()
@@ -615,7 +706,11 @@ final class AppLifecycleControllerTests: XCTestCase {
         )
         let shutdown = FakeShutdown()
         shutdown.authorizationError = ShutdownError.permissionDenied
-        let timer = TimerController(shutdown: shutdown)
+        let appQuitter = AppQuitter(runningApplications: {
+            XCTFail("Denied authorization should leave apps untouched")
+            return []
+        })
+        let timer = TimerController(now: { now }, shutdown: shutdown, appQuitter: appQuitter)
         let statusItemManager = FakeStatusItemManager()
         let popover = FakeCustomTimerPopover { _ in
             XCTFail("The custom timer should stay closed when permission is denied")
@@ -625,12 +720,16 @@ final class AppLifecycleControllerTests: XCTestCase {
             statusItemManager: statusItemManager,
             menuFactory: menuFactory,
             customTimerPopover: popover,
-            timer: timer
+            timer: timer,
+            defaults: try makeIsolatedDefaults()
         )
         controller.start()
         defer { controller.stop() }
 
         let menu = try XCTUnwrap(statusItemManager.statusItem.menu)
+        let preference = try XCTUnwrap(menu.item(withTitle: "Force-quit apps if needed"))
+        menu.performActionForItem(at: menu.index(of: preference))
+        XCTAssertEqual(preference.state, .on)
         let preset = try XCTUnwrap(menu.item(withTitle: "1h30"))
         let customTimer = try XCTUnwrap(menu.item(withTitle: "Custom Timer"))
         for item in [preset, customTimer] {
@@ -648,6 +747,8 @@ final class AppLifecycleControllerTests: XCTestCase {
             }
         }
 
+        now += .seconds(5_401)
+        timer.refresh()
         let content = MenuShellContent(timerState: timer.state)
         XCTAssertEqual(content.timerStatusText, "No active timer")
         XCTAssertFalse(content.showsTimerError)
@@ -749,7 +850,7 @@ final class AppLifecycleControllerTests: XCTestCase {
         controller.start()
         defer { controller.stop() }
 
-        await fixture.timer.start(duration: .init(preset: .oneHour))
+        await fixture.timer.start(duration: .init(preset: .oneHour), forceQuitApps: true)
         let menu = try XCTUnwrap(fixture.manager.statusItem.menu)
         let quit = try XCTUnwrap(menu.item(withTitle: "Quit Sleepy"))
         menu.performActionForItem(at: menu.index(of: quit))
@@ -922,7 +1023,11 @@ private struct TimerLifecycleFixture {
     init(defaults: UserDefaults) {
         self.defaults = defaults
         var now = SuspendingClock().now
-        timer = TimerController(now: { now }, shutdown: shutdown)
+        let appQuitter = AppQuitter(runningApplications: {
+            XCTFail("The lifecycle fixture should leave apps untouched")
+            return []
+        })
+        timer = TimerController(now: { now }, shutdown: shutdown, appQuitter: appQuitter)
         advanceClock = { now += $0 }
     }
 

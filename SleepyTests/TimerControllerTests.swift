@@ -1,3 +1,4 @@
+import AppKit
 import Carbon
 import Combine
 import XCTest
@@ -46,7 +47,11 @@ final class TimerControllerTests: XCTestCase {
     func testDeadlineRequestsShutdownExactlyOnce() async {
         var now = SuspendingClock().now
         let shutdown = FakeShutdown()
-        let timer = TimerController(now: { now }, shutdown: shutdown)
+        let appQuitter = AppQuitter(runningApplications: {
+            XCTFail("The default timer should leave apps for macOS to close")
+            return []
+        })
+        let timer = TimerController(now: { now }, shutdown: shutdown, appQuitter: appQuitter)
 
         await timer.start(duration: .init(preset: .oneHour))
         now += .milliseconds(3_599_999)
@@ -58,6 +63,132 @@ final class TimerControllerTests: XCTestCase {
         timer.refresh()
         timer.refresh()
         await waitForTimerState(.idle, in: timer)
+        XCTAssertEqual(shutdown.requestCount, 1)
+        XCTAssertEqual(shutdown.quietAuthorizationCount, 0)
+    }
+
+    @MainActor
+    func testOptInGivesAppsOneGracePeriodBeforeForceQuittingAndRequestingShutdown() async {
+        var now = SuspendingClock().now
+        let shutdown = FakeShutdown()
+        let first = FakeShutdownApplication()
+        let second = FakeShutdownApplication()
+        let replacement = FakeShutdownApplication()
+        second.processIdentifier += 1
+        var runningApps = [first, second]
+        let appQuitter = AppQuitter(
+            runningApplications: { runningApps },
+            sleep: { duration in
+                if duration < .seconds(20) {
+                    XCTAssertEqual(second.forceQuitCount, 1)
+                    XCTAssertEqual(shutdown.requestCount, 0)
+                    second.isTerminated = true
+                    return
+                }
+                XCTAssertEqual(duration, .seconds(20))
+                XCTAssertEqual(first.quitCount, 1)
+                XCTAssertEqual(second.quitCount, 1)
+                XCTAssertEqual(first.forceQuitCount, 0)
+                XCTAssertEqual(second.forceQuitCount, 0)
+                XCTAssertEqual(shutdown.requestCount, 0)
+                first.isTerminated = true
+                runningApps = [replacement, second]
+            }
+        )
+        shutdown.onRequest = {
+            XCTAssertEqual(first.forceQuitCount, 0)
+            XCTAssertEqual(second.forceQuitCount, 1)
+            XCTAssertTrue(second.isTerminated)
+        }
+        let timer = TimerController(now: { now }, shutdown: shutdown, appQuitter: appQuitter)
+
+        await timer.start(duration: .init(preset: .oneHour), forceQuitApps: true)
+        XCTAssertEqual(shutdown.authorizationCount, 1)
+        XCTAssertEqual(first.quitCount, 0)
+        XCTAssertEqual(second.quitCount, 0)
+
+        now += .seconds(3_600)
+        timer.refresh()
+        XCTAssertEqual(timer.state, .quittingApps)
+        await waitForTimerState(.idle, in: timer)
+
+        XCTAssertEqual(replacement.quitCount, 0)
+        XCTAssertEqual(replacement.forceQuitCount, 0)
+        XCTAssertEqual(shutdown.requestCount, 1)
+        XCTAssertEqual(shutdown.quietAuthorizationCount, 2)
+    }
+
+    @MainActor
+    func testRevokedAuthorizationBeforeExpiryPreventsAllAppQuits() async {
+        var now = SuspendingClock().now
+        let shutdown = FakeShutdown()
+        let appQuitter = AppQuitter(runningApplications: {
+            XCTFail("An unauthorized timer should leave apps untouched")
+            return []
+        })
+        let timer = TimerController(now: { now }, shutdown: shutdown, appQuitter: appQuitter)
+
+        await timer.start(duration: .init(preset: .oneHour), forceQuitApps: true)
+        shutdown.quietAuthorizationError = ShutdownError.permissionDenied
+
+        now += .seconds(3_600)
+        timer.refresh()
+        await waitForTimerState(.expiryFailed, in: timer)
+
+        XCTAssertEqual(shutdown.authorizationCount, 1)
+        XCTAssertEqual(shutdown.requestCount, 0)
+    }
+
+    @MainActor
+    func testRevokedAuthorizationDuringGracePreventsForceQuitAndShutdown() async {
+        var now = SuspendingClock().now
+        let shutdown = FakeShutdown()
+        let app = FakeShutdownApplication()
+        let appQuitter = AppQuitter(
+            runningApplications: { [app] },
+            sleep: { _ in shutdown.quietAuthorizationError = ShutdownError.permissionDenied }
+        )
+        let timer = TimerController(now: { now }, shutdown: shutdown, appQuitter: appQuitter)
+
+        await timer.start(duration: .init(preset: .oneHour), forceQuitApps: true)
+        now += .seconds(3_600)
+        timer.refresh()
+        await waitForTimerState(.expiryFailed, in: timer)
+
+        XCTAssertEqual(app.quitCount, 1)
+        XCTAssertEqual(app.forceQuitCount, 0)
+        XCTAssertEqual(shutdown.authorizationCount, 1)
+        XCTAssertEqual(shutdown.requestCount, 0)
+    }
+
+    @MainActor
+    func testOptInSkipsSleepySessionComponentsAndAppsOwnedByOtherUsers() async {
+        var now = SuspendingClock().now
+        let shutdown = FakeShutdown()
+        let sleepy = FakeShutdownApplication()
+        sleepy.processIdentifier = ProcessInfo.processInfo.processIdentifier
+        let finder = FakeShutdownApplication()
+        finder.bundleIdentifier = "com.apple.finder"
+        let systemApp = FakeShutdownApplication()
+        systemApp.bundleURL = URL(fileURLWithPath: "/System/Library/CoreServices/Component.app")
+        let accessory = FakeShutdownApplication()
+        accessory.activationPolicy = .accessory
+        let otherUserApp = FakeShutdownApplication()
+        otherUserApp.isOwnedByCurrentUser = false
+        let excluded = [sleepy, finder, systemApp, accessory, otherUserApp]
+        let normalApp = FakeShutdownApplication()
+        normalApp.bundleURL = URL(fileURLWithPath: "/System/Applications/TextEdit.app")
+        let appQuitter = AppQuitter(runningApplications: { excluded + [normalApp] }, sleep: { _ in })
+        let timer = TimerController(now: { now }, shutdown: shutdown, appQuitter: appQuitter)
+
+        await timer.start(duration: .init(preset: .oneHour), forceQuitApps: true)
+        now += .seconds(3_600)
+        timer.refresh()
+        await waitForTimerState(.idle, in: timer)
+
+        XCTAssertTrue(excluded.allSatisfy { $0.quitCount == 0 && $0.forceQuitCount == 0 })
+        XCTAssertEqual(normalApp.quitCount, 1)
+        XCTAssertEqual(normalApp.forceQuitCount, 1)
         XCTAssertEqual(shutdown.requestCount, 1)
     }
 
@@ -118,12 +249,16 @@ final class TimerControllerTests: XCTestCase {
     }
 
     @MainActor
-    func testStoppingTheTimerPreventsTheShutdownRequest() async {
+    func testStoppingTheTimerPreventsAppQuitsAndShutdown() async {
         var now = SuspendingClock().now
         let shutdown = FakeShutdown()
-        let timer = TimerController(now: { now }, shutdown: shutdown)
+        let appQuitter = AppQuitter(runningApplications: {
+            XCTFail("Cancelling the timer should leave apps untouched")
+            return []
+        })
+        let timer = TimerController(now: { now }, shutdown: shutdown, appQuitter: appQuitter)
 
-        await timer.start(duration: .init(preset: .ninetyMinutes))
+        await timer.start(duration: .init(preset: .ninetyMinutes), forceQuitApps: true)
         timer.stop()
         XCTAssertEqual(timer.state, .idle)
 
@@ -255,15 +390,44 @@ final class TimerControllerTests: XCTestCase {
 }
 
 @MainActor
+private final class FakeShutdownApplication: ShutdownApplication {
+    var processIdentifier: pid_t = 100
+    var activationPolicy: NSApplication.ActivationPolicy = .regular
+    var bundleIdentifier: String? = "example.App"
+    var bundleURL: URL? = URL(fileURLWithPath: "/Applications/Example.app")
+    var isOwnedByCurrentUser = true
+    var isTerminated = false
+    private(set) var quitCount = 0
+    private(set) var forceQuitCount = 0
+
+    func terminate() -> Bool {
+        quitCount += 1
+        return true
+    }
+
+    func forceTerminate() -> Bool {
+        forceQuitCount += 1
+        return true
+    }
+}
+
+@MainActor
 final class FakeShutdown: ShutdownRequesting {
     var authorizationError: Error?
+    var quietAuthorizationError: Error?
     var requestError: Error?
     var onAuthorization: (() async -> Void)?
     var onRequest: (() async -> Void)?
     private(set) var authorizationCount = 0
+    private(set) var quietAuthorizationCount = 0
     private(set) var requestCount = 0
 
-    func requestAuthorization() async throws {
+    func requestAuthorization(askUserIfNeeded: Bool) async throws {
+        guard askUserIfNeeded else {
+            quietAuthorizationCount += 1
+            if let quietAuthorizationError { throw quietAuthorizationError }
+            return
+        }
         authorizationCount += 1
         await onAuthorization?()
         if let authorizationError { throw authorizationError }
