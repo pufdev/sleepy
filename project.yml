@@ -24,7 +24,7 @@ targets:
         LD_RUNPATH_SEARCH_PATHS:
           - $(inherited)
           - "@executable_path/../Frameworks"
-        MARKETING_VERSION: 0.1.1
+        MARKETING_VERSION: 0.2.0
         PRODUCT_BUNDLE_IDENTIFIER: dev.sleepy.Sleepy
         PRODUCT_NAME: $(TARGET_NAME)
   SleepyTests:
